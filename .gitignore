@@ -1,0 +1,10 @@
+/work/
+__pycache__/
+*.pyc
+*.safetensors
+*.bin
+*.cubin
+*.fatbin
+*.f32
+*.tar
+*.tar.gz

@@ -1,0 +1,4 @@
+* text eol=lf
+# A unified diff prefixes empty context lines with one literal space.
+*.patch -text whitespace=-blank-at-eol
+licenses/** -text

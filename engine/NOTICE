@@ -1,0 +1,118 @@
+BeastLlama 1214, TensorFold c66a engine sources
+Copyright 2026 Random Llama Software, LLC
+Engineered by Robert Hattala, https://randomllama.dev
+Released changes dated 2026-12-22
+
+The original BeastLlama changes in this engine directory are offered under
+the Apache License, Version 2.0. The full license is in licenses/tensorfold/LICENSE.
+Each patch target carries a dated modification or addition notice. Some comments
+describe earlier experiments. Their names identify development history.
+
+Keep this notice, the patch headers and the corresponding third-party notices
+and grants when redistributing. The historical notices cover larger upstream
+projects. Only their applicable terms and attributions follow the files here.
+The CUDA toolkit, model data, third-party runtime assets and benchmark projects
+are separate works with their own terms.
+
+Source lineage and change record
+
+* TensorFold, Copyright 2026 TensorFold contributors, by ashhart and contributors.
+  https://github.com/ashhart/TensorFold
+  Apache-2.0 from version 0.6.0. The earlier MIT notice remains in
+  licenses/tensorfold/LICENSES/MIT.txt.
+* TensorFold 1.0.2 DeepSeek Zig fork, Copyright 2026 BertholomusAI (Albert Lee).
+  https://github.com/bertholomus/TensorFold/tree/fbbc97132cd004237d9887b8d3185896efaedc5c
+  See licenses/tensorfold/NOTICE, THIRD_PARTY_NOTICES.md and
+  tools/dsv41-zig/ATTRIBUTION.md under that directory. The overlay adapts this
+  server, scheduler, TP2 model path, cache state, DSML handling and GPU kernels.
+  Additional TensorFold sources informed cache protection (PR 2699), optional
+  draft autoskip (PR 10041, f9677502), and outcome tracking and isolation
+  (PR 10077, d4d69a9d).
+* @nuk3s contributed the CUDA graph capture fallback and CPU tests in
+  bertholomus/TensorFold PR 45, Apache-2.0, Copyright 2026 TensorFold contributors.
+  https://github.com/bertholomus/TensorFold/pull/45
+  https://github.com/nuk3s/TensorFold/commit/a8c91e9a3721dc67b8df6a1555f47d85e1af9720
+  BeastLlama adapted graph_fallback.zig, split the CPU test doubles into
+  graph_fallback_test.zig and added deployment-specific retry guards.
+  The grant and notice are in licenses/tensorfold/LICENSE and NOTICE.
+* RAD by Carsen Klock inspired the resident compressed KV plane checks and
+  in-memory warm prefix restoration in lanes.zig and model.zig. The MIT grant
+  appears below. This credit concerns cache reuse only.
+  https://github.com/metaspartan/RAD/tree/8f7bce92723cb4cf4e97c5a3daf9975742b7476b
+* Jay Leaton and TensorFold contributors. Apache-2.0 Wave 14 and applicable MIT
+  notices, preserved in licenses/wave14/NOTICE and licenses/wave14/LICENSES.
+  https://github.com/jayleaton/deepseek-v41-tensorfold-spark/tree/7f8d48b7c4cc15a8e9a1cbfbbd794826e02a097d
+  The Wave 14 THIRD_PARTY_NOTICES.md and its referenced grants, including
+  the DeepSeek encoder fixture license, come from the pinned TensorFold tree.
+  https://github.com/ashhart/TensorFold/tree/1ce28b9630b8a76c5a218bcc0b10d3fe15d7537e
+  The R32 port adapted sparse attention, E4M3 projections, grouped experts,
+  router synchronization, mHC and TP2 transport. The mHC row split also adapts
+  Jay Leaton's 0072 at ecb3b7623b4f721b57a89b700715eca16dff4aea. The inline
+  DSML parser credits his PR 90 recovery contract.
+* MiaAI-Lab and contributors, Copyright 2026 MiaAI-Lab. The 1214 dense FP8
+  prefill lineage includes patches 0026 and 0032 under Apache-2.0. See the
+  Wave 14 notice. KV partitioning in parts.zig, shard*.zig and dsv41_shard.cu
+  credits Robert Wojciechowski (wojo), GLM 0118, PR 152, and its follow-up.
+  See licenses/mia1017/NOTICE for the related ports and contributors.
+  https://github.com/MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks
+  https://github.com/MiaAI-Lab/GLM-5.3-Flash-EXL3-2x-DGX-Sparks-TensorFold/pull/152
+* Additional engine lineage from MiaAI-Lab, Apache-2.0, includes Coinupbtc's
+  interleaving, tool prose and literal request handling, William J Riley's
+  RDMA idle nap and Robert Wojciechowski's preparation memory changes.
+  MiaAI-Lab's indexer split (idea by drowzeys), second Engram I/O path,
+  tool-choice handling and image prompt cache also informed the release.
+  https://github.com/MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks/tree/550a94a/zig/patches
+  Thanks to Acermax for reporting control-token text handling (issue 21).
+  BadAd84 authored the optional decoder replay bound in TensorFold PR 3367.
+  https://github.com/ashhart/TensorFold/commit/331103b9e2194815bf362edde6b0851562adbc9d
+  Thanks to Ash Hart for TensorFold, including the hot-prefix idea in
+  PR 10143, and vcruz305 for TensorFold's shared EXL3 module and loaders.
+* EXL3 and grouped-expert decoding derive from ExLlamaV3, Copyright 2025
+  Turboderp, MIT. The MIT grant is reproduced in licenses/wave14/NOTICE.
+  The X3GM files retain the source-specific credits. RoCE adaptations credit
+  Luke Alonso and the b12x contributors, Copyright 2026, Apache-2.0.
+  https://github.com/turboderp-org/exllamav3
+  https://github.com/local-inference-lab/b12x
+* Bertholomus AI's companion kit is a separate runtime input. Its license
+  map and notices are preserved in licenses/kit/KIT-LICENSES.md and
+  licenses/kit/LICENSES/. These include the MIT grants for Triton (Philippe
+  Tillet and OpenAI), DeepSeek and ExLlamaV3, and the BSD-3-Clause notices
+  for PyTorch and NVIDIA CUTLASS. The license map describes the original kit.
+  https://github.com/bertholomus/deepseek-v4.1-tensorfold-tp2-2xgb10
+* DeepSeek-AI created the base model, DSpark and reference inference methods.
+  QTIP informed the trellis-quantization lineage. EAGLE-3 and DFlash informed
+  separate experimental paths. The submitted configuration used native DSpark.
+  The two additional draft-model weight sets are not included here.
+* BeastLlama added fixed-order BF16 verification, packed draft candidate
+  selection, a fused mHC finish, the optional GU160 diagnostic, scheduling for
+  staggered arrivals, prompt replay and tool handling. The public patch removes
+  a workstation-specific default for an inactive EAQ adapter.
+
+Our thanks to RunPod (RunPod.io, https://www.runpod.io) for the on-demand
+multi-GPU compute behind earlier speculative drafter training, teacher capture
+and EXL3 calibration and polishing. That work helped us share these experiments
+with the local AI community. The serving benchmark ran on two local DGX Sparks.
+
+RAD license
+
+MIT License
+
+Copyright (c) 2026 Carsen Klock
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
