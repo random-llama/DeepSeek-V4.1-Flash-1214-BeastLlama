@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Random Llama Software, LLC
-"""Manage one local c66a rank. Run from the prepared deployment directory."""
+"""Manage one local c81b (v1.1) rank. Run from the prepared deployment directory."""
 
 import argparse
 import hashlib
@@ -18,7 +18,7 @@ IMAGE = "nvcr.io/nvidia/pytorch@sha256:7531d90bcbe0e43e1f7363029c7e145ce90eebeb4
 ROOT = Path.cwd().resolve()
 IB = Path("/sys/class/infiniband")
 THERMAL = Path("/run/dspark-thermal-guard/state")
-SERVICE = "beastllama-1214-v1"
+SERVICE = "beastllama-1214-v1.1"
 API_PORT = 8899
 TP_PORT = 29620
 

@@ -48,9 +48,9 @@ settings=(
 unset "${!TF_@}" "${!TENSORFOLD_@}" EXPERT_TOPP
 while IFS= read -r line; do
   [[ -z $line || $line == '#'* ]] && continue
-  [[ $line =~ ^[A-Z_][A-Z0-9_]*=[a-zA-Z0-9_.,-]*$ ]] || fail "invalid c66a.env entry"
+  [[ $line =~ ^[A-Z_][A-Z0-9_]*=[a-zA-Z0-9_.,-]*$ ]] || fail "invalid c81b.env entry"
   settings+=("$line")
-done < "$root/c66a.env"
+done < "$root/c81b.env"
 export "${settings[@]}"
 
 if [[ $rank == 1 ]]; then
@@ -62,7 +62,7 @@ else
   cmd=("$BUILD/release/native/bin/tensorfold-native" serve "$MODEL" --backend cuda
        --host 127.0.0.1 --port "$BEAST_PORT" --name BeastLlama-dsv41-1214
        --context 1048576 --parallel "$TF_DS_STREAMS" --max-tokens 32768 --temperature 1.0
-       --top-p 0.95 --top-k 20 --thinking --reasoning-effort high --prompt-cache-gib 0.46875 --no-update-check)
+       --top-p 0.95 --top-k 20 --thinking --reasoning-effort high --prompt-cache-gib 0.75 --no-update-check)
 fi
 if [[ ${2:-} == --dry-run ]]; then
   printf '%s\n' "${settings[@]}"

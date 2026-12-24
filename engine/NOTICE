@@ -1,7 +1,7 @@
-BeastLlama 1214, TensorFold c66a engine sources
+BeastLlama 1214, TensorFold c81b (v1.1) engine sources
 Copyright 2026 Random Llama Software, LLC
 Engineered by Robert Hattala, https://randomllama.dev
-Released changes dated 2026-12-22
+Released changes dated 2026-12-22 (c66a) and 2026-12-23 (c81b / v1.1)
 
 The original BeastLlama changes in this engine directory are offered under
 the Apache License, Version 2.0. The full license is in licenses/tensorfold/LICENSE.
@@ -13,6 +13,30 @@ and grants when redistributing. The historical notices cover larger upstream
 projects. Only their applicable terms and attributions follow the files here.
 The CUDA toolkit, model data, third-party runtime assets and benchmark projects
 are separate works with their own terms.
+
+v1.1 (c81b / RC9b) additions dated 2026-12-23
+
+* Modified 9 existing files (lane_host.zig, stream.zig, lanes.zig, mhc_tp2.zig,
+  model.zig, numeric_draft.zig, round.zig, vision.zig, prompt.zig) and added
+  2 files (primary_floor.zig, text_panels.zig) over the c66a (v1.0) engine.
+* Added opt-in flags (all enabled in serve/c81b.env):
+  - TF_DS_V11_DIRECT_X: direct sharded-encoder FFN input slice (layers 1..19).
+  - TF_DS_V11_NUMERIC_CAP=23: wider verified decimal draft proposals (15 -> 23).
+  - TF_DS_V11_STRICT_GRID: trims unused short-expert grid tail with FreeRide.
+  - TF_DS_V11_ADAPTIVE_DRAFT: stops weak primary greedy draft tails.
+  - TF_DS_V11_VISION_BOUNDARY: aligned 2,048-row image cache save checkpoints.
+  - TF_DS_V11_VISION_YIELD: short/cached turn lending during long image fills.
+  - TF_DS_V11_VISION_TAIL: slot-owned buffer for cached follow-ups with images.
+  - TF_DS_V11_COMPACT_PREP: frees temporary render/vision prep buffers early.
+  - TF_DS_V11_QUEUE_BALANCE: two-round progress cadence under a single decoder.
+  - TF_DS_V11_PARKED_PANEL: restores 2,048-row panels once peer slot is parked.
+  - TF_DS_V11_FRESH_TEXT: fresh 2K..49K text turn lending during image fills.
+  - TF_DS_V11_LOAN_PANELS: wider solo borrower panels keeping 2K save marks.
+  - TF_DS_V11_QUEUE_RELIEF: short/cached text bypass across long text queues.
+* Raised serving-recipe head prompt cache from 480 MiB (--prompt-cache-gib 0.46875) to
+  768 MiB (--prompt-cache-gib 0.75) per rank (compiled-in fallback remains 0.5 GiB).
+* CUDA .cu sources, model weights, K4 heads, Engram tables and runtime kit are
+  unchanged from v1.0 (c66a).
 
 Source lineage and change record
 

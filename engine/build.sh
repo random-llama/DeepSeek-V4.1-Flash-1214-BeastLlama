@@ -30,7 +30,7 @@ if [[ -n ${GU160_CUBIN:-} ]]; then GU160_CUBIN=$(realpath -e "$GU160_CUBIN"); fi
 
 verify() { printf '%s  %s\n' "$1" "$2" | sha256sum --strict -c -; }
 verify c90dfa01249db1be4245780a052ede752e1361c612ac6d08e2bdada7d599476b "$tokenizer"
-verify 9d6be5037baab11080671bf039f52890c040f9bc39b127ef4fcaa10fa60b59e1 "$root/source.sha256"
+verify 9e763dfa8755b57eabcb535830471f8298babc8d28b555fd18e6e95a6ed3d0ae "$root/source.sha256"
 verify 17c1959d2eea87e90579c40fa27c96d55033a5502cc0b75b842123206e37c417 "$root/cuda.sha256"
 verify 34f8eee9088eac2255ed640a22cbeb6531c2d3771431dfa7dd49ebd8f7b92acb "$root/fatbins.sha256"
 (cd "$root" && sha256sum --strict --quiet -c cuda.sha256)
