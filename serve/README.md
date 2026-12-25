@@ -1,4 +1,4 @@
-# Serve c81b (v1.1) on two DGX Sparks
+# Serve v1.2 (r0e1) on two DGX Sparks
 
 Run [rank.sh](rank.sh) from the recipe root on each node. Rank 1 is the worker. Rank 0 serves an unauthenticated API on **127.0.0.1:8899**. Keep the fabric private to the two ranks.
 
@@ -40,7 +40,7 @@ bash serve/rank.sh "$RANK" --check
 | Worker | `bash serve/rank.sh 1` |
 | Head | `bash serve/rank.sh 0` |
 
-Wait for `W10_DENSE_SEQUENCE rank=N cutoff=4096 fp8=true lt=true` and `BEAST_16_HEAD_K3 loaded rank=N k2=8 bytes=165478400` on each rank (the historical K3 label also covers K4). You should also see `V11_STRICT_GRID rank=N` and `V11_DIRECT_X rank=N` on both ranks, plus `V11_VISION_BOUNDARY` and `V11_ADAPTIVE_DRAFT` on the head. On the head look for `Pillow ... decodes the formats other than PNG`. Confirm health before use:
+Wait for `V12_X3GM_GU128_2P kernels loaded`, `W12_X3GM_W1 kernels loaded`, `W10_DENSE_SEQUENCE rank=N cutoff=4096 fp8=true lt=false`, `V12_ENGRAM_PREFETCH_FULL init=1` (on rank 0) and `BEAST_16_HEAD_K3 loaded rank=N k2=8 bytes=165478400` on each rank (the historical K3 label also covers K4). You should also see `V11_STRICT_GRID rank=N` and `V11_DIRECT_X rank=N` on both ranks, plus `V11_VISION_BOUNDARY` and `V11_ADAPTIVE_DRAFT` on the head. On the head look for `Pillow ... decodes the formats other than PNG`. Confirm health before use:
 
 ```bash
 curl --noproxy '*' -fsS "http://127.0.0.1:${BEAST_PORT:-8899}/health"
@@ -49,6 +49,6 @@ curl --noproxy '*' -fsS "http://127.0.0.1:${BEAST_PORT:-8899}/v1/models"
 
 Stop the head first, then the worker. If one fails, stop the other before retrying.
 
-The [v1.1 profile](c81b.env) adds 13 `TF_DS_V11_*` flags over v1.0's `c66a.env` and raises the serving-recipe head prompt cache to **768 MiB** per rank via `--prompt-cache-gib 0.75` (up from 480 MiB; `BEAST_PROMPT_CACHE_GIB=0.75` is informational only). It preserves strict target verification, all 384 routed experts (six routed plus shared per token), zero pruning, IGDREM off and DFPMI off.
+The [v1.2 profile](v12.env) enables the verified v1.2 prefill and reliability stack (one-pass `W1` MoE with `PANEL_ROWS=16384`, 2-pass FP8 `BM=128` gate/up, batched `wo_a`, `R32_DENSE=1` / `R32_CUT=1`, sharded QKV with async RoCE overlap, full-layer Engram prefetch with BF16 exchange, owned-row cold Engram and early gather fence) while keeping Triton attention (`TF_R32_ATTN=0`) for full tool-safety and 32K fidelity parity, strict target verification, all 384 routed experts (six routed plus shared per token), zero pruning, 768 MiB prompt cache per rank (`--prompt-cache-gib 0.75`), IGDREM off and DFPMI off.
 
 Thank you to [RunPod](https://www.runpod.io) (RunPod.io) for the on-demand multi-GPU compute behind our earlier speculative drafter training, teacher capture and EXL3 calibration and polishing. That work helped us share this recipe freely with the local AI community. The measured serving runs used two local Sparks.

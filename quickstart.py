@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright 2026 Robert Hattala / Random Llama Software, LLC
 # SPDX-License-Identifier: Apache-2.0
-"""Prepare and start the two-Spark v1.1 (c81b) release from rank 0."""
+"""Prepare and start the two-Spark v1.2 (r0e1) release from rank 0."""
 import argparse
 import hashlib
 import ipaddress
@@ -21,15 +21,15 @@ import time
 import urllib.request
 
 
-ROOT = Path.home() / "beastllama-1214-v1.1"
+ROOT = Path.home() / "beastllama-1214-v1.2"
 SOURCE = Path(__file__).resolve().parent
 IMAGE = "nvcr.io/nvidia/pytorch@sha256:7531d90bcbe0e43e1f7363029c7e145ce90eebeb494a7b4695fdba0329d7c3c3"
 REPO = "DeepSeek-V4.1-Flash-1214-BeastLlama"
-ASSETS = f"https://github.com/random-llama/{REPO}/releases/download/v1.1/"
+ASSETS = f"https://github.com/random-llama/{REPO}/releases/download/v1.2/"
 RUNTIME_ASSETS = f"https://github.com/random-llama/{REPO}/releases/download/v1.0/"
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
        "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=3"]
-SCRIPTS = ("serve/node.py", "serve/rank.sh", "serve/c81b.env")
+SCRIPTS = ("serve/node.py", "serve/rank.sh", "serve/v12.env")
 SUMS = {
     "model/SHA256SUMS": "47270ab992da93d3127f9096e42222a40ad583ad75d2a0905345629c97617bdd",
     "model/ENGRAM.sha256": "eae1b64422b06b0a5ab12ba2ddc03b6461914cf6c807120ba5782ecae3d2010c",
@@ -120,7 +120,7 @@ def verify(files):
 
 def host(action, rank, identity, files=None):
     """Run on each host. Only create a fresh directory or reuse our own marked one."""
-    marker = ROOT / ".beastllama-v1.1"
+    marker = ROOT / ".beastllama-v1.2"
     owner = f"{rank} {identity}"
     if ROOT.is_symlink() or marker.is_symlink():
         raise ValueError(f"Refusing linked workspace {ROOT}")
@@ -304,7 +304,7 @@ def main():
     peer = address(args.worker.split("@")[1])
     if args.stop:
         # A down fabric may have no route. Recover the exact master used in the Docker labels.
-        marker = ROOT / ".beastllama-v1.1"
+        marker = ROOT / ".beastllama-v1.2"
         if ROOT.is_symlink() or marker.is_symlink() or not marker.is_file():
             raise ValueError(f"Missing trusted deployment marker at {marker}.")
         rank, saved_master, worker = marker.read_text().split()
@@ -334,7 +334,7 @@ def main():
         cmd.extend(["python3", "-IB", "-" if stdin else "serve/node.py", action, str(rank), master])
         cwd = None if action == "probe" else ROOT
         if rank:
-            prefix = 'cd "$HOME/beastllama-1214-v1.1" && ' if cwd else ""
+            prefix = 'cd "$HOME/beastllama-1214-v1.2" && ' if cwd else ""
             cmd = [*SSH, args.worker, prefix + shlex.join(cmd)]
             cwd = None
         result = subprocess.run(cmd, cwd=cwd, input=stdin)
@@ -363,7 +363,7 @@ def main():
     for name in (*SCRIPTS, "runtime/archive.sha256", "runtime/linux-arm64.sha256", "runtime/kit.sha256",
                  "prepare/pack.py", "prepare/sidecars.py", "prepare/token_map.json", "prepare/engram.json"):
         if not (SOURCE / name).is_file():
-            raise ValueError(f"Missing {name}. Use the complete v1.1 release checkout.")
+            raise ValueError(f"Missing {name}. Use the complete v1.2 release checkout.")
     host("check", 0, identity)
     remote("check")
     for rank in (0, 1):
@@ -373,7 +373,7 @@ def main():
         return
     import fcntl
     host("init", 0, identity)
-    with (ROOT / ".beastllama-v1.1").open("rb") as lock:
+    with (ROOT / ".beastllama-v1.2").open("rb") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
@@ -399,7 +399,7 @@ def main():
             deadline = time.monotonic() + 1200
             while time.monotonic() < deadline:
                 if all([node("health", rank, token) for rank in (0, 1)]):
-                    say("BeastLlama-dsv41-1214-v1.1 ready at http://127.0.0.1:8899/v1")
+                    say("BeastLlama-dsv41-1214-v1.2 ready at http://127.0.0.1:8899/v1")
                     say("API model ID: BeastLlama-dsv41-1214")
                     return
                 time.sleep(5)

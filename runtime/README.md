@@ -1,8 +1,8 @@
 # BeastLlama 1214 runtime kit (reused from v1.0)
 
-**v1.1 reuses the exact v1.0 runtime kit unchanged.** No GPU kit objects or rotary tables changed between `c66a` (v1.0) and `c81b` (v1.1). This archive contains **no model weights**. Download `beastllama-1214-runtime-v1.0.tar.gz` from the [v1.0 release](https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama/releases/tag/v1.0) and verify against [archive.sha256](archive.sha256).
+**v1.2 reuses the exact v1.0 runtime kit unchanged.** No Triton AOT objects, EXL3 cubins, vision objects or rotary tables changed since v1.0. This archive contains **no model weights**. Download `beastllama-1214-runtime-v1.0.tar.gz` from the [v1.0 release](https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama/releases/tag/v1.0) and verify against [archive.sha256](archive.sha256).
 
-Download the rebuilt **v1.1** ARM64 engine executables (`beastllama-1214-linux-arm64-v1.1.tar.gz`) from the [v1.1 release](https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama/releases/tag/v1.1) and verify against [linux-arm64.sha256](linux-arm64.sha256). See the [recipe](../README.md) for the model and two external Engram files.
+Download the rebuilt **v1.2** ARM64 engine executables (`beastllama-1214-linux-arm64-v1.2.tar.gz`) from the [v1.2 release](https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama/releases/tag/v1.2) and verify against [linux-arm64.sha256](linux-arm64.sha256). All 41 v1.2 CUDA fatbins are compiled and embedded directly inside those executables. See the [recipe](../README.md) for the model and two external Engram files.
 
 ## Inventory
 
@@ -13,13 +13,13 @@ Download the rebuilt **v1.1** ARM64 engine executables (`beastllama-1214-linux-a
 | `kit/vision/` | 1 | PyTorch memory-efficient attention for vision |
 | `kit/rope-*.f32` | 4 | Rotary position tables, 1,114,112 rows each |
 | `kit/wave44.cubin` | 1 | BeastLlama Wave 44 module, required at `/opt/wave44.cubin` on both ranks |
-| `release/fatbin/` | 40 | Optional measured CUDA kernel images for the engine build |
+| `release/fatbin/` | 40 | Historical v1.0 CUDA images (v1.2 builds and embeds 41 images via `engine/build.sh`) |
 
-From the extraction directory, verify the 258 kit files using `sha256sum --strict -c runtime/kit.sha256` and the 40 build objects using `sha256sum --strict -c engine/fatbins.sha256`. The [preparation step](../prepare/README.md) adds three model-specific files to `kit/`.
+From the extraction directory, verify the 258 kit files using `sha256sum --strict -c runtime/kit.sha256`. Check the v1.2 release build's 41 embedded CUDA images against `engine/fatbins.sha256`. The [preparation step](../prepare/README.md) adds three model-specific files to `kit/`.
 
 ## Provenance and changes
 
-The [Bertholomus AI kit](https://huggingface.co/bertholomus/DeepSeek-V4.1-Flash-TensorFold-TP2-2xGB10/tree/28550e066c262cfe9acd3655866f90b2415c6765/kit) supplies the Triton, EXL3, vision and rotary assets. We applied the BeastLlama L2 overlay to the registry and four AOT entries on December 22, 2026 (unchanged in v1.1). Entries beginning `0af4b20c`, `1a7bd9a6` and `5781ceef` share one replacement binary. Entry `b7458c28` has the other replacement. The Wave 44 module comes from BeastLlama's CUDA work and stays required even though expert pruning is disabled.
+The [Bertholomus AI kit](https://huggingface.co/bertholomus/DeepSeek-V4.1-Flash-TensorFold-TP2-2xGB10/tree/28550e066c262cfe9acd3655866f90b2415c6765/kit) supplies the Triton, EXL3, vision and rotary assets. We applied the BeastLlama L2 overlay to the registry and four AOT entries on December 22, 2026 (unchanged in v1.1 and v1.2). Entries beginning `0af4b20c`, `1a7bd9a6` and `5781ceef` share one replacement binary. Entry `b7458c28` has the other replacement. The Wave 44 module comes from BeastLlama's CUDA work and stays required even though expert pruning is disabled.
 
 The [original kit notices](../engine/licenses/kit/KIT-LICENSES.md) describe the upstream distribution. In this 1214 release we generate the 40-layer vision biases and Engram metadata from the 1214 model. See the [engine notice](../engine/NOTICE) and `engine/licenses/` for sources and terms. Preserve these notices when redistributing.
 

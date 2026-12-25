@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Random Llama Software, LLC
-"""Manage one local c81b (v1.1) rank. Run from the prepared deployment directory."""
+"""Manage one local v1.2 (r0e1) rank. Run from the prepared deployment directory."""
 
 import argparse
 import hashlib
@@ -18,7 +18,7 @@ IMAGE = "nvcr.io/nvidia/pytorch@sha256:7531d90bcbe0e43e1f7363029c7e145ce90eebeb4
 ROOT = Path.cwd().resolve()
 IB = Path("/sys/class/infiniband")
 THERMAL = Path("/run/dspark-thermal-guard/state")
-SERVICE = "beastllama-1214-v1.1"
+SERVICE = "beastllama-1214-v1.2"
 API_PORT = 8899
 TP_PORT = 29620
 
@@ -157,7 +157,7 @@ def invoke(rank, master, name, tags, network, check):
 
 def startup_markers(rank):
     return (f"BEAST_16_HEAD_K3 loaded rank={rank} k2=8 bytes=165478400",
-            f"W10_DENSE_SEQUENCE rank={rank} cutoff=4096 fp8=true lt=true")
+            f"W10_DENSE_SEQUENCE rank={rank} cutoff=4096 fp8=true lt=false")
 
 
 def rollback_summary(rank, data):

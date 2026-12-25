@@ -1,7 +1,7 @@
-BeastLlama 1214, TensorFold c81b (v1.1) engine sources
+BeastLlama 1214, TensorFold v1.2 (r0e1) engine sources
 Copyright 2026 Random Llama Software, LLC
 Engineered by Robert Hattala, https://randomllama.dev
-Released changes dated 2026-12-22 (c66a) and 2026-12-23 (c81b / v1.1)
+Released changes dated 2026-12-22 (c66a), 2026-12-23 (c81b / v1.1) and 2026-12-24 (v1.2 / r0e1)
 
 The original BeastLlama changes in this engine directory are offered under
 the Apache License, Version 2.0. The full license is in licenses/tensorfold/LICENSE.
@@ -13,6 +13,42 @@ and grants when redistributing. The historical notices cover larger upstream
 projects. Only their applicable terms and attributions follow the files here.
 The CUDA toolkit, model data, third-party runtime assets and benchmark projects
 are separate works with their own terms.
+
+v1.2 (r0e1) additions dated 2026-12-24
+
+* Modified 18 existing files (zig/build/cuda.zig, zig/src/cuda/kernels.zig,
+  zig/kernels/cuda/dsv41/{attn_pf.cuh,pfdense_fp8.cuh,pfdense_fp8_dec.cuh,
+  r32_attn.cu,r32_dense.cu,x3gm/x3gm3_fp8.cu,x3gm/x3gm_plan.cu},
+  zig/kernels/cuda/dsv41_ops.cu, zig/src/families/dsv41/{comm.zig,exl3_x3gm.zig,
+  mhc_tp2.zig,model.zig,ops.zig,prompt.zig,r32_attn.zig,r32_dense.zig}) and added
+  2 files (zig/kernels/cuda/dsv41/attn_pf_qreg.cuh,
+  zig/kernels/cuda/dsv41/x3gm/x3gm3_nvf4.cu) over v1.1 (c81b).
+* Adds 41st CUDA fatbin (dsv41_x3gm3_nvf4.fatbin, disabled by default) and
+  rebuilds dsv41_ops, dsv41_r32_attn, dsv41_r32_dense, dsv41_x3gm3_fp8 and
+  dsv41_x3gm_plan fatbins.
+* Enabled in serve/v12.env (all 384 routed experts retained, zero pruning):
+  - TF_DS_X3GM_W1=1, TF_DS_X3GM_PANEL_ROWS=16384: one-pass expert-split MoE.
+  - TF_DS_X3GM_GU128_2P=1: two-CTA/SM zero-spill 2-pass FP8 BM=128 gate/up.
+  - TF_R32_DENSE=1, TF_DS_DENSE_LT=0, TF_DS_R32_WOA_G4=1: BM=128 dense FP8
+    projections and 4-slice batched wo_a launch.
+  - TF_R32_CUT=1: enables split indexer at <=32K prompts.
+  - TF_DS_V12_SHARD_QKV=1, TF_DS_V12_ASYNC_X_JOIN=1: sharded QKV with async
+    RoCE FFN exchange overlap.
+  - TF_DS_V12_ENGRAM_PREFETCH_FULL=1: full-layer ahead Engram NVMe prefetch
+    (with FullAhead serialization fix on non-power-of-2 >18K prompts and
+    cancellations).
+  - TF_DS_V12_ENGRAM_BF16=1: BF16 Engram wkv and 2x smaller RoCE exchange.
+  - TF_DS_V12_ROW_ENGRAM_COLD=1, TF_DS_V12_EARLY_GM0=1: owned-row cold Engram
+    and earlier member-0 gather fence.
+* Disabled by default in serve/v12.env (experimental or regressed in audit):
+  - TF_R32_ATTN=0, TF_R32_ATTN_QREG=0: retains Triton attention for full
+    tool-safety and 32K fidelity parity (custom fast attention regressed
+    Tool-Eval TC-74/98/108 on short tool turns).
+  - TF_DS_X3GM_NVF4=0, TF_DS_X3GM_DN_N4=0, TF_DS_X3GM_ROT_TM=0,
+    TF_DS_V12_DENSE_LT_REST=0, TF_DS_V12_DENSE_LT_WOA=0, TF_R32_MHC_LIVE=0,
+    TF_DS_V12_FULL_L14_19=0.
+* Model weights, K4 draft heads, Engram tables and runtime kit remain unchanged
+  from v1.0/v1.1.
 
 v1.1 (c81b / RC9b) additions dated 2026-12-23
 

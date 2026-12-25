@@ -48,9 +48,9 @@ settings=(
 unset "${!TF_@}" "${!TENSORFOLD_@}" EXPERT_TOPP
 while IFS= read -r line; do
   [[ -z $line || $line == '#'* ]] && continue
-  [[ $line =~ ^[A-Z_][A-Z0-9_]*=[a-zA-Z0-9_.,-]*$ ]] || fail "invalid c81b.env entry"
+  [[ $line =~ ^[A-Z_][A-Z0-9_]*=[a-zA-Z0-9_.,-]*$ ]] || fail "invalid v12.env entry"
   settings+=("$line")
-done < "$root/c81b.env"
+done < "$root/v12.env"
 export "${settings[@]}"
 
 if [[ $rank == 1 ]]; then

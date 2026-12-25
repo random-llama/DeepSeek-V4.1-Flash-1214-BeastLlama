@@ -1,6 +1,6 @@
 # Prepare the BeastLlama 1214 weights for two DGX Sparks
 
-Use the [v1 SuperV2 StageB checkpoint](https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1214-BeastLlama) with the c66a (v1.0) or c81b (v1.1) engine. The weights, K4 draft heads, rank packs and kit sidecars are unchanged in v1.1. The packer reads the 41 model shards and writes one `TFDSRK01` cache for each tensor-parallel rank. The vision bias file and two Engram JSON files go into the runtime kit. The two K4 draft heads stay in `p16/`.
+Use the [v1 SuperV2 StageB checkpoint](https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1214-BeastLlama) with the c66a (v1.0), c81b (v1.1) or r0e1 (v1.2) engine. The weights, K4 draft heads, rank packs and kit sidecars are unchanged in v1.1 and v1.2. The packer reads the 41 model shards and writes one `TFDSRK01` cache for each tensor-parallel rank. The vision bias file and two Engram JSON files go into the runtime kit. The two K4 draft heads stay in `p16/`.
 
 ## Before running
 
