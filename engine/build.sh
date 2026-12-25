@@ -26,13 +26,14 @@ export LC_ALL=C
 test -d "$src/zig"
 case "$out/" in "$src/"*) echo "Use a separate output directory." >&2; exit 2;; esac
 if [[ -n ${FATBIN_DIR:-} ]]; then FATBIN_DIR=$(realpath -e "$FATBIN_DIR"); fi
+if [[ -n ${ENGRAM_BF16_CUBIN:-} ]]; then ENGRAM_BF16_CUBIN=$(realpath -e "$ENGRAM_BF16_CUBIN"); fi
 if [[ -n ${GU160_CUBIN:-} ]]; then GU160_CUBIN=$(realpath -e "$GU160_CUBIN"); fi
 
 verify() { printf '%s  %s\n' "$1" "$2" | sha256sum --strict -c -; }
 verify c90dfa01249db1be4245780a052ede752e1361c612ac6d08e2bdada7d599476b "$tokenizer"
-verify 492af78cdf194ceab1cb39750648f9b366604d6f826f30bfd4c688e5d0cee4ff "$root/source.sha256"
-verify 17c1959d2eea87e90579c40fa27c96d55033a5502cc0b75b842123206e37c417 "$root/cuda.sha256"
-verify 263501a1261ba282cdc04584c7bb1e8a037aa77d8de6ce12a66259909fade828 "$root/fatbins.sha256"
+verify 2a21f30cc25cdfe2c90b0bdafc02b43ffdb163594c2d462ddf0aca74b2cc7055 "$root/source.sha256"
+verify 4ef9868a74665d9e166f01ed1279b1350db10c4b1d1c8d1742c007b3b11026bf "$root/cuda.sha256"
+verify 7df477bed4d2bca240f90d22c720bfe9aa34b5f6df845174bf64dd0ef12f8a66 "$root/fatbins.sha256"
 (cd "$root" && sha256sum --strict --quiet -c cuda.sha256)
 mkdir "$out"
 mkdir "$out/src" "$out/release"
@@ -50,6 +51,14 @@ python3 "$root/ordered48.py" "$family/ordered48.cubin" --include "$cuda/include"
   -Xptxas=-v -o "$family/chain58.cubin" 2>&1 | tee "$out/pack_pick.log"
 "$nvcc" "${common[@]}" -gencode=arch=compute_121a,code=sm_121a -Xptxas=-v \
   --cubin "$root/cuda/mhc_finish.cu" -o "$family/mhc_finish.cubin" 2>&1 | tee "$out/mhc_finish.log"
+# Standalone BF16+BF16->BF16 Engram TP2 reduction kernel so dsv41_ops.fatbin stays byte-identical to v1.1 (CUDA 13.3.73).
+if [[ -n ${ENGRAM_BF16_CUBIN:-} ]]; then
+  verify 803a182c9d21410138464ad8c8f1b183eba20904d9e273ccd4346415bb0344fd "$ENGRAM_BF16_CUBIN"
+  cp "$ENGRAM_BF16_CUBIN" "$family/engram_bf16.cubin"
+else
+  "$nvcc" "${common[@]}" --fmad=false --ftz=false -gencode=arch=compute_121a,code=sm_121a -Xptxas=-v \
+    --cubin "$root/cuda/engram_bf16.cu" -o "$family/engram_bf16.cubin" 2>&1 | tee "$out/engram_bf16.log"
+fi
 # This unselected diagnostic is embedded at compile time. The measured
 # binary used a separate CUDA 13.3.73 host to assemble this one object.
 if [[ -n ${GU160_CUBIN:-} ]]; then
@@ -70,7 +79,7 @@ else
     2>&1 | tee "$out/fatbins.log"
 fi
 (cd "$out" && sha256sum release/fatbin/*.fatbin) > "$out/fatbins.sha256"
-[[ $(wc -l < "$out/fatbins.sha256") == 41 ]] || { echo "Expected 41 kernel images." >&2; exit 1; }
+[[ $(wc -l < "$out/fatbins.sha256") == 40 ]] || { echo "Expected 40 kernel images." >&2; exit 1; }
 if ! cmp -s "$root/fatbins.sha256" "$out/fatbins.sha256"; then
   echo "Compiler output differs from the measured kernel image set. See fatbins.diff." >&2
   diff -u "$root/fatbins.sha256" "$out/fatbins.sha256" > "$out/fatbins.diff" || test "$?" -eq 1

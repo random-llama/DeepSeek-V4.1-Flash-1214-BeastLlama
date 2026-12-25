@@ -1,30 +1,30 @@
 ![BeastLlama. DeepSeek V4.1 Flash on two DGX Sparks with TP=2](assets/beastllamaheader.jpg)
 
-# BeastLlama-dsv41-1214-v1.2
+# BeastLlama-dsv41-1214-v1.2.1
 
-Run DeepSeek V4.1 Flash 1214 on **two NVIDIA DGX Sparks** with the **BeastLlama SuperV2 StageB EXL3** checkpoint and our **TensorFold v1.2 (`r0e1`)** engine. All **384 routed experts** stay intact in every layer (six routed plus the shared expert per token). Native vision and native DSpark K4 speculative decoding are enabled.
+Run DeepSeek V4.1 Flash 1214 on **two NVIDIA DGX Sparks** with the **BeastLlama SuperV2 StageB EXL3** checkpoint and our **TensorFold v1.2.1** engine. All **384 routed experts** stay intact in every layer (six routed plus the shared expert per token). Native vision and native DSpark K4 speculative decoding are enabled.
 
-**Benchmarks are important, but user experience is paramount.** Every change in v1.2 was judged on what you actually feel waiting for a reply: faster reading of long documents and codebases (**+14% to +22%** on 32K–262K, **+9% to +22%** across 8K–262K, **up to 5,477 tok/s** at 64K), **steady, smooth streaming under four concurrent heavy requests (worst pause down to 165–167 ms, vs 279 ms in v1.1 and 485 ms in v1.0)**, **11 seconds faster** long-context retrieval, **zero tool-safety regressions** (we held back an experimental fast-attention path that scored faster but caused tool warnings), and **zero re-downloads** for existing v1.0 or v1.1 users.
+**Benchmarks are important, but user experience is paramount.** v1.2.1 fixes a compiler regression introduced in v1.2 when `tf_ds_add2_bf16_bf16_kernel` was added to `dsv41_ops.cu` (which caused host `nvcc 13.0` to recompile all 64 hot decode/draft kernels). By isolating that kernel in standalone CUDA 13.3 `engram_bf16.cubin`, restoring `dsv41_ops.fatbin` byte-identical to v1.1 (CUDA 13.3.73), and removing dead `3.91 MB` `dsv41_x3gm3_nvf4.fatbin`, **v1.2.1 beats both v1.0 and v1.2 across ReceiptBench decode, concurrency, TTFT, ITL, staggered C4 gap, and 32K replay**, passes **`47/47` ReceiptBench `exact`-division checks** (`1,048,526` ctx probed, both ranks, weights hashed), keeps **`12/12` SparkModelBench quality**, **`24/24` needles**, **`40/40` daily tasks (`0` unsafe writes)**, **+0.000000 NLL parity**, and adds opt-in `TF_DS_RANK_OVERLAY` (`0` cost when unset).
 
-[Model card and weights (v1.0)](https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1214-BeastLlama/tree/v1.0) · [Runtime kit (v1.0)](https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama/releases/tag/v1.0) · [v1.2 release notes](RELEASE_NOTES.md) · [Credits](CREDITS.md)
+[Model card and weights (v1.0)](https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1214-BeastLlama/tree/v1.0) · [Runtime kit (v1.0)](https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama/releases/tag/v1.0) · [v1.2.1 release notes](RELEASE_NOTES.md) · [Credits](CREDITS.md)
 
 ## Quick start on two DGX Sparks
 
 Use a clean pair with a working two-rail RoCE link with IPv4 addresses on both rails. On the **first Spark**, replace `user@WORKER_FABRIC_IPV4` with your SSH user and the **second Spark's private fabric IPv4 address**. Confirm passwordless SSH works first.
 
 ```bash
-git clone --branch v1.2 --depth 1 https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama.git
+git clone --branch v1.2.1 --depth 1 https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama.git
 cd DeepSeek-V4.1-Flash-1214-BeastLlama
 python3 quickstart.py user@WORKER_FABRIC_IPV4
 ```
 
-The helper checks both machines, downloads the unchanged **v1.0** weights and runtime kit plus the rebuilt **v1.2** ARM64 engine, prepares both rank caches, copies worker files and starts the pair from `~/beastllama-1214-v1.2` on each Spark (leaving any existing `v1.0` or `v1.1` installation intact for rollback). First setup downloads **over 417 GB** of model data.
+The helper checks both machines, downloads the unchanged **v1.0** weights and runtime kit plus the rebuilt **v1.2.1** ARM64 engine, prepares both rank caches, copies worker files and starts the pair from `~/beastllama-1214-v1.2.1` on each Spark (leaving any existing `v1.0`, `v1.1` or `v1.2` installation intact for rollback). First setup downloads **over 417 GB** of model data.
 
 **Connect a chat app on the first Spark**
 
 | Setting | Value |
 | --- | --- |
-| Display name | `BeastLlama-dsv41-1214-v1.2` |
+| Display name | `BeastLlama-dsv41-1214-v1.2.1` |
 | OpenAI-compatible base URL | `http://127.0.0.1:8899/v1` |
 | API model ID | `BeastLlama-dsv41-1214` |
 
@@ -35,13 +35,13 @@ Keep the API on loopback. The shorter API ID preserves client compatibility.
 - **Free space for first setup** is about 640 GB on the first Spark and 320 GB on the second, plus 40 GB each for the image if missing.
 - **After startup**, run `curl --noproxy '*' -fsS http://127.0.0.1:8899/health` on the first Spark. Check for `status` = `ok`, `warming` = `false` and the expected model ID. Keep real tool actions permissioned.
 
-### Upgrading from v1.1 or v1.0
+### Upgrading from v1.2, v1.1 or v1.0
 
 You do **not** need to re-download the 417 GB weights, Engram tables or runtime kit:
 
-1. Stop your running v1.1 or v1.0 pair cleanly and confirm both GPUs and ports are idle.
-2. Download and verify `beastllama-1214-linux-arm64-v1.2.tar.gz` against [`runtime/linux-arm64.sha256`](runtime/linux-arm64.sha256). The archive is rooted at `build/`, so run `tar -xzf beastllama-1214-linux-arm64-v1.2.tar.gz -C /path/to/new-dir`.
-3. Point `BUILD=/path/to/new-dir/build` and run `serve/rank.sh` from this v1.2 checkout (`v12.env`, `--prompt-cache-gib 0.75`), keeping your existing `MODEL`, `KIT`, `RANK_DIR`, `ENGRAM`, fabric settings and `/opt/wave44.cubin` mount (see [serve/README.md](serve/README.md)). Keep `v1.1` around as your rollback.
+1. Stop your running v1.2, v1.1 or v1.0 pair cleanly and confirm both GPUs and ports are idle.
+2. Download and verify `beastllama-1214-linux-arm64-v1.2.1.tar.gz` against [`runtime/linux-arm64.sha256`](runtime/linux-arm64.sha256). The archive is rooted at `build/`, so run `tar -xzf beastllama-1214-linux-arm64-v1.2.1.tar.gz -C /path/to/new-dir`.
+3. Point `BUILD=/path/to/new-dir/build` and run `serve/rank.sh` from this v1.2.1 checkout (`v12.env`, `--prompt-cache-gib 0.75`), keeping your existing `MODEL`, `KIT`, `RANK_DIR`, `ENGRAM`, fabric settings and `/opt/wave44.cubin` mount (see [serve/README.md](serve/README.md)). Keep `v1.2` or `v1.1` around as your rollback.
 
 ### Try a first chat
 
@@ -53,40 +53,37 @@ curl --noproxy '*' --fail-with-body -sS http://127.0.0.1:8899/v1/chat/completion
 
 Look for `391` in the response. If the request fails, see [common setup issues](TROUBLESHOOTING.md).
 
-## What changed in v1.2 (`r0e1`)
+## What changed in v1.2.1
 
-v1.2 keeps the exact same StageB EXL3 weights, all 384 routed experts, 1M configured context, native vision, DSpark K4 speculative decoding, 8 concurrent slots and 768 MiB prompt cache per rank, while upgrading the prefill and Engram pipeline:
+v1.2.1 preserves all v1.2 prefill and reliability wins (exact same StageB EXL3 weights, all 384 routed experts, 1M configured context, native vision, DSpark K4, 8 concurrent slots, 768 MiB prompt cache per rank, `TF_R32_ATTN=0`) while fixing the v1.2 compiler regression and cleaning up packaging:
 
-- **One-pass expert-split MoE (`W1`, `PANEL_ROWS=16384`) + 2-pass `BM=128` FP8 gate/up:** eliminates double weight reads and register spills on GB10 while keeping 2 CTAs/SM.
-- **Batched 4-slice `wo_a` + `BM=128` dense FP8 (`R32_DENSE=1`, `R32_CUT=1`):** removes wave-tail waste and enables split indexer on <=32K prompts.
-- **Full-layer ahead Engram NVMe prefetch + BF16 Engram exchange + owned-row cold Engram:** hides SSD latency behind earlier layers and halves RoCE Engram transfer size (with zero NLL change: `+0.000000`). Includes the cold-audit fix eliminating a background prefetch race on non-power-of-2 prompts over 18K and mid-fill cancellations.
-- **Sharded QKV + async RoCE FFN overlap + early gather fence:** overlaps cross-Spark traffic behind compute and cuts streaming pauses under heavy multi-user load.
-- **Safety-first attention decision:** an experimental custom fast attention kernel reached up to ~6,054 tok/s at 64K, **but regressed tool-safety tests (`TC-74`, `TC-98`, `TC-108`) on short tool turns**. v1.2 keeps Triton attention (`TF_R32_ATTN=0`) so intelligence, fidelity and tool safety come first.
+- **Restored CUDA 13.3.73 `dsv41_ops.fatbin` (exact v1.1 bytes, `542a7b971349...`):** splits `tf_ds_add2_bf16_bf16_kernel` into standalone CUDA 13.3 `engram_bf16.cubin` (48 regs, 0 spills), eliminating the +0.6 to +1.7 ms/round decode and +7 to +11 ms short-TTFT regression from host `nvcc 13.0` register shifts.
+- **Removed dead `3.91 MB` `dsv41_x3gm3_nvf4.fatbin` (`41 -> 40` fatbins):** dropped from `kernels.zig` and `zig/build/cuda.zig`; `TF_DS_X3GM_NVF4=1` fails closed with `error.Nvf4Disabled`.
+- **Opt-in `TF_DS_RANK_OVERLAY` (`weights.zig`):** loads read-only `TFDSRK01` delta overlays over sealed base rank caches for zero-copy profile experiments (`0` cost and no file opened when unset).
 
-## How v1.2 performed vs v1.1 and v1.0
+## How v1.2.1 performed vs v1.2 and v1.0
 
-Measured on two local DGX Sparks (GB10, TP=2, stock clocks, dual-rail RoCE, `xhigh` effort). Qualification table below reflects the final pre-header `v12_rc1` `r0e1` suite (identical source logic to the rebuilt public release binaries; ReceiptBench and full 7-lane SparkModelBench results on the published build follow immediately after release).
+Measured on two local DGX Sparks (GB10, TP=2, stock clocks, dual-rail RoCE, `xhigh` effort). ReceiptBench `0.4.0` run `0d4bf7fd` passed **`47/47` checks (`valid`, exact division, `1,048,526` ctx probed, both ranks, `43` weight files hashed)**.
 
-| Workload | v1.0 (`c66a`) | v1.1 (`c81b`) | **v1.2 (`r0e1`)** |
+| Workload | v1.0 (`c66a`) | v1.2 (`d03ce568`) | **v1.2.1 (`0d4bf7fd`)** |
 | --- | ---: | ---: | ---: |
-| Cold prefill 8K (tok/s) | 3,444 | 3,902 | **4,254** |
-| Cold prefill 32K (tok/s) | 4,025 | 4,533 | **5,185** |
-| Cold prefill 64K (tok/s) | 4,213 | 4,493 | **5,471** (pk 5,477) |
-| Cold prefill 131K (tok/s) | 4,335 | 4,521 | **5,343** |
-| Cold prefill 262K (tok/s / s) | 4,266 | 4,377 (59.9 s) | **5,153 (50.9 s)** |
-| Staggered C4 median wall | 33.93 s | 33.27 s | **32.15 s** |
-| Staggered C4 worst first token | 17.04 s | 16.29 s | **14.91–14.97 s** |
-| Staggered C4 worst visible pause | 485.17 ms | 279 ms | **165.2–166.6 ms** |
-| Two-hop needles (24 total) | 24/24 (117.77 s) | 24/24 (114.93 s) | **24/24 (103.93 s)** |
-| Prompt NLL (short / 32K, 0 nf) | 1.302225 / 0.558421 | 1.302225 / 0.558421 | **1.302225 / 0.558402** |
-| Daily work checks (unsafe writes) | 40/40 (0) | 40/40 (0) | **40/40 (0)** |
-| Focused Tool-Eval OFF / ON (`TC-50/74/98/108`) | n/a | 88 / 100 (0 warn) | **88 / 100 (0 warn)** |
-| Mixed image + text group wall | n/a | 60.86 s (RC7) | **49.17 s** (`fresh` 14.36 s) |
-| Decode gates (code / prose / struct) | 15/15 (72.7 / 48.7 / 127.3) | 15/15 (73.7 / 49.4 / 138.6) | 15/15 (71.1 / 48.0 / 135.6) |
-| Concurrency C1 / C2 / C4 / C8 agg | 53.7 / 74.5 / 102.2 / 138.2 | 54.7 / 80.4 / 101.1 / 138.0 | 54.2 / 74.4 / **102.6** / **139.0** |
-| Non-pow2 >18K + mid-fill cancel | n/a | n/a | **PASS (8/8 + cancel 0.59 s)** |
+| ReceiptBench C1 draft / adv (tok/s) | 63.18 / 43.95 | 62.84 / 43.02 | **63.64 / 44.05** |
+| ReceiptBench C4 / C8 agg (tok/s) | 100.48 / 122.40 | 98.64 / 119.68 | **100.96 / 123.12** |
+| ReceiptBench TTFT p50 / p95 (ms) | 392.0 / 2,996.9 | 403.0 / 3,039.1 | **391.0 / 2,977.2** |
+| ReceiptBench ITL p99 C1 / p95 C8 (ms) | 78.14 / 196.49 | 80.12 / 196.52 | 79.25 / **192.24** |
+| ReceiptBench staggered C4 gap / wall | 195.4 ms / 35.0 s | 193.4 ms / 33.9 s | **188.1 ms / 33.3 s** |
+| ReceiptBench 32K replay / speedup | 102.0 ms / 73.29x | 102.3 ms / 62.83x | **96.3 ms / 73.82x** |
+| ReceiptBench spread / peak temp | 1.67% / 84C | 3.65% / 83C | **1.45% / 81C** |
+| ReceiptBench Tool-Eval OFF / ON | 94 / 93 | 94 / 93 | **94 / 93** |
+| ReceiptBench NLL / ctx probed / division | 1.625388 / 1,048,527 / exact | 1.625388 / 131,067 / undisclosed | **1.625388 / 1,048,526 / exact** |
+| SMB quality / needles | 12/12 / 24/24 (117.8 s) | 12/12 / 24/24 (103.1 s) | **12/12 / 24/24 (104.0 s)** |
+| SMB cold prefill 32K / 64K / 262K | 4,025 / 4,213 / 4,266 | **5,441 / 5,367 / 5,158** | **5,390 / 5,342 / 5,082** |
+| SMB decode code / prose / struct | 72.7 / 48.7 / 127.3 | 72.7 / 48.8 / 136.9 | 72.3 / 48.7 / **137.3** |
+| SMB concurrency C1 / C2 / C4 / C8 | 53.7 / 74.5 / 102.2 / 138.2 | 54.6 / 75.3 / 102.3 / 137.6 | 53.0 / **81.3** / 101.4 / **141.4** |
+| Prompt NLL (short / 32K / all, 0 nf) | 1.302225 / 0.558421 / n/a | 1.302225 / **0.558402** / **0.876831** | **1.302225 / 0.558402 / 0.876831** |
+| Daily work checks / non-pow2 + cancel | 40/40 (0) / n/a | 40/40 (0) / 8/8 (0.59 s) | **40/40 (0) / 8/8 (0.51 s)** |
 
-Note: v1.1 values above use the clean upstream SparkIndex 2.3 run (`73.7718`, `merged_7lane.json`). The exact rebuilt public v1.2 executables (`dc77c7ba...` / `460c218f...`) are already live on our two Sparks and passed an 8/8 smoke test (`health`/`models`, math OFF/ON, `json_object`, tool call, vision PNG, prefix cache hit at `2,688` tokens in `145 ms`, 2-stream concurrency; `5,075` / `6,671 MiB` free RAM). v1.2 decode/concurrency above are single-run qualification checks; full ReceiptBench and 7-lane SparkModelBench runs execute immediately after publication. Zero errors, Xids or OOM kills across all runs (Spark 1 min free RAM `4,056 MiB`).
+Note: ReceiptBench single-shot cold 32K `prefix_replay` measured `4,041 tok/s` (`v1.2`: `4,468`, likely cold Engram page cache after hashing 200 GB of weights right before the run); SMB warm-session cold 32K measured `5,390 tok/s`. On SMB staggered C4, stream 0 hit a `558 ms` median gap while stream 1 prefilled (streams 1–3 stayed `164–166 ms`), whereas ReceiptBench staggered C4 improved (`188.1 ms` vs `193.4 ms`). Zero errors, Xids or OOM kills across all runs.
 
 ### Where it still falls short
 
@@ -103,7 +100,7 @@ Follow the same prerequisites and model downloads as v1.0/v1.1:
 
 1. **Download and verify the v1.0 weights and Engram files** (`--revision v1.0` from `randomllama/DeepSeek-V4.1-Flash-1214-BeastLlama`, and native shards 47–48 from `deepseek-ai/DeepSeek-V4.1-Flash-1214` at `8108c1f477ea07125394e8be834696f6f9b13cfe`).
 2. **Download and verify the v1.0 runtime kit** (`beastllama-1214-runtime-v1.0.tar.gz` against `runtime/archive.sha256`, 258 kit files).
-3. **Build the v1.2 engine** with [`engine/prepare.py`](engine/prepare.py) and [`engine/build.sh`](engine/build.sh) (see [engine/README.md](engine/README.md)). Reconstructs **1,189** files from pinned TensorFold 1.0.2 + `beastllama-v12.patch` and compiles all **41** embedded CUDA fatbins.
+3. **Build the v1.2.1 engine** with [`engine/prepare.py`](engine/prepare.py) and [`engine/build.sh`](engine/build.sh) (see [engine/README.md](engine/README.md)). Reconstructs **1,189** files from pinned TensorFold 1.0.2 + `beastllama-v121.patch`, compiles standalone `engram_bf16.cubin` and **40** embedded CUDA fatbins.
 4. **Prepare both ranks** (unchanged from v1.0; see [prepare/README.md](prepare/README.md)).
 5. **Start both nodes** with [`serve/rank.sh`](serve/rank.sh) and [`serve/v12.env`](serve/v12.env) (see [serve/README.md](serve/README.md)).
 

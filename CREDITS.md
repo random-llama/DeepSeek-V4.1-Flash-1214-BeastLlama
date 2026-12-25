@@ -1,6 +1,6 @@
 # Credits and licenses
 
-Robert Hattala at Random Llama Software, LLC developed BeastLlama's SuperV2 StageB checkpoint, integrated the two-Spark runtime (v1.0 `c66a`, v1.1 `c81b` and v1.2 `r0e1`) and ran the experiments. This release builds on a community effort. Thank you to everyone who published code, measurements and problem reports that made it possible.
+Robert Hattala at Random Llama Software, LLC developed BeastLlama's SuperV2 StageB checkpoint, integrated the two-Spark runtime (v1.0 `c66a`, v1.1 `c81b`, v1.2 `r0e1` and v1.2.1) and ran the experiments. This release builds on a community effort. Thank you to everyone who published code, measurements and problem reports that made it possible.
 
 ## What is in the release
 

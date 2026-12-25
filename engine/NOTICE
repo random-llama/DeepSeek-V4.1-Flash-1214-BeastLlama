@@ -1,7 +1,7 @@
-BeastLlama 1214, TensorFold v1.2 (r0e1) engine sources
+BeastLlama 1214, TensorFold v1.2.1 engine sources
 Copyright 2026 Random Llama Software, LLC
 Engineered by Robert Hattala, https://randomllama.dev
-Released changes dated 2026-12-22 (c66a), 2026-12-23 (c81b / v1.1) and 2026-12-24 (v1.2 / r0e1)
+Released changes dated 2026-12-22 (c66a), 2026-12-23 (c81b / v1.1), 2026-12-24 (v1.2 / r0e1) and 2026-12-25 (v1.2.1)
 
 The original BeastLlama changes in this engine directory are offered under
 the Apache License, Version 2.0. The full license is in licenses/tensorfold/LICENSE.
@@ -13,6 +13,29 @@ and grants when redistributing. The historical notices cover larger upstream
 projects. Only their applicable terms and attributions follow the files here.
 The CUDA toolkit, model data, third-party runtime assets and benchmark projects
 are separate works with their own terms.
+
+v1.2.1 additions dated 2026-12-25
+
+* Fixes the v1.2 compiler regression caused by recompiling dsv41_ops.fatbin on
+  host nvcc 13.0 after adding tf_ds_add2_bf16_bf16_kernel:
+  - Moves tf_ds_add2_bf16_bf16_kernel into standalone engine/cuda/engram_bf16.cu
+    (compiled with CUDA 13.3.73 to sm_121a cubin, 48 regs, 0 spills, SHA-256
+    803a182c9d21410138464ad8c8f1b183eba20904d9e273ccd4346415bb0344fd).
+  - Reverts zig/kernels/cuda/dsv41_ops.cu to v1.1 so source matches the
+    embedded 64-kernel CUDA 13.3.73 dsv41_ops.fatbin (SHA-256
+    542a7b971349f291af6ba6e6019daad6cf9f7b2428ba2a5c66d3bf082dfc6154).
+  - Updates zig/src/families/dsv41/ops.zig to load engram_bf16_mod separately.
+* Removes dead dsv41_x3gm3_nvf4.fatbin (3.91 MB) from kernels.zig and
+  zig/build/cuda.zig (41 -> 40 fatbins); exl3_x3gm.zig fails closed with
+  error.Nvf4Disabled if TF_DS_X3GM_NVF4=1 is requested.
+* Adds opt-in TF_DS_RANK_OVERLAY (TFDSRK01 read-only delta overlay over sealed
+  base rank caches) in zig/src/families/dsv41/weights.zig (zero overhead and
+  no overlay opened when unset; incompatible flags fail closed).
+* Measured v1.2.1 ELFs (68d91e0a... / c17b7792...) embed 36 CUDA 13.3.73 fatbins
+  (including exact v1.1 dsv41_ops.fatbin) + 4 host CUDA 13.0 fatbins
+  (dsv41_r32_attn, dsv41_r32_dense, dsv41_x3gm3_fp8, dsv41_x3gm_plan) +
+  5 CUDA 13.3.73 embedded cubins (ordered48, chain58, mhc_finish, gu160,
+  engram_bf16).
 
 v1.2 (r0e1) additions dated 2026-12-24
 

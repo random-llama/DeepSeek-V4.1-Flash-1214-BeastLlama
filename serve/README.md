@@ -1,4 +1,4 @@
-# Serve v1.2 (r0e1) on two DGX Sparks
+# Serve v1.2.1 on two DGX Sparks
 
 Run [rank.sh](rank.sh) from the recipe root on each node. Rank 1 is the worker. Rank 0 serves an unauthenticated API on **127.0.0.1:8899**. Keep the fabric private to the two ranks.
 
@@ -49,6 +49,6 @@ curl --noproxy '*' -fsS "http://127.0.0.1:${BEAST_PORT:-8899}/v1/models"
 
 Stop the head first, then the worker. If one fails, stop the other before retrying.
 
-The [v1.2 profile](v12.env) enables the verified v1.2 prefill and reliability stack (one-pass `W1` MoE with `PANEL_ROWS=16384`, 2-pass FP8 `BM=128` gate/up, batched `wo_a`, `R32_DENSE=1` / `R32_CUT=1`, sharded QKV with async RoCE overlap, full-layer Engram prefetch with BF16 exchange, owned-row cold Engram and early gather fence) while keeping Triton attention (`TF_R32_ATTN=0`) for full tool-safety and 32K fidelity parity, strict target verification, all 384 routed experts (six routed plus shared per token), zero pruning, 768 MiB prompt cache per rank (`--prompt-cache-gib 0.75`), IGDREM off and DFPMI off.
+The [v1.2.1 profile](v12.env) (unchanged flags from v1.2) enables the verified prefill and reliability stack (one-pass `W1` MoE with `PANEL_ROWS=16384`, 2-pass FP8 `BM=128` gate/up, batched `wo_a`, `R32_DENSE=1` / `R32_CUT=1`, sharded QKV with async RoCE overlap, full-layer Engram prefetch with BF16 exchange, owned-row cold Engram and early gather fence) while keeping Triton attention (`TF_R32_ATTN=0`) for full tool-safety and 32K fidelity parity, strict target verification, all 384 routed experts (six routed plus shared per token), zero pruning, 768 MiB prompt cache per rank (`--prompt-cache-gib 0.75`), IGDREM off and DFPMI off. Optional `TF_DS_RANK_OVERLAY=/path/to/rank.ovl` applies a read-only `TFDSRK01` delta overlay over sealed base rank caches (`0` cost when unset).
 
 Thank you to [RunPod](https://www.runpod.io) (RunPod.io) for the on-demand multi-GPU compute behind our earlier speculative drafter training, teacher capture and EXL3 calibration and polishing. That work helped us share this recipe freely with the local AI community. The measured serving runs used two local Sparks.

@@ -1,5 +1,5 @@
 diff --git a/zig/build/cuda.zig b/zig/build/cuda.zig
-index b6ffd28..04948fb 100644
+index b6ffd28..74d4f47 100644
 --- a/zig/build/cuda.zig
 +++ b/zig/build/cuda.zig
 @@ -1,3 +1,17 @@
@@ -20,7 +20,7 @@ index b6ffd28..04948fb 100644
  //! The CUDA half of the root build: kernel fatbins with each Python extension's nvcc flags, the runtime, Nemotron, the CLI.
  
  const std = @import("std");
-@@ -30,6 +44,26 @@ const kernels = [_]Kernel{
+@@ -30,6 +44,25 @@ const kernels = [_]Kernel{
      .{ .name = "dsv41_ops", .flags = torch_ops }, // ours: the DeepSeek-V4.1 casts torch_ops/ lacks
      .{ .name = "dsv41_torch", .flags = torch_ops }, // ours: DeepSeek-V4.1 torch arithmetic at torch's rounding points
      .{ .name = "dsv41_rdma", .src = "dsv41/rdma_gather", .flags = &.{"-O3"} }, // ours: the decode gathers' RDMA kernel pair
@@ -33,7 +33,6 @@ index b6ffd28..04948fb 100644
 +    .{ .name = "dsv41_x3gm_plan", .src = "dsv41/x3gm/x3gm_plan", .flags = &.{"-O3"}, .arch_specific = true },
 +    .{ .name = "dsv41_x3gm3", .src = "dsv41/x3gm/x3gm3", .flags = &.{"-O3"}, .arch_specific = true },
 +    .{ .name = "dsv41_x3gm3_fp8", .src = "dsv41/x3gm/x3gm3_fp8", .flags = &.{"-O3"}, .arch_specific = true },
-+    .{ .name = "dsv41_x3gm3_nvf4", .src = "dsv41/x3gm/x3gm3_nvf4", .flags = &.{"-O3"}, .arch_specific = true },
 +    .{ .name = "dsv41_r32_moe", .src = "dsv41/x3gm/r32_moe", .flags = &.{"-O3"}, .arch_specific = true },
 +    .{ .name = "dsv41_r32_moe_plan", .src = "dsv41/x3gm/r32_moe_plan", .flags = &.{"-O3"}, .arch_specific = true },
 +    .{ .name = "dsv41_shared_bm32", .src = "dsv41/x3gm/shared_bm32", .flags = &.{"-O3"}, .arch_specific = true },
@@ -47,7 +46,7 @@ index b6ffd28..04948fb 100644
  };
  
  /// torch.utils.cpp_extension's own nvcc flags (torch 2.13): C++20 and which half/bf16 operators the headers define.
-@@ -95,6 +129,10 @@ pub fn targets(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.bu
+@@ -95,6 +128,10 @@ pub fn targets(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.bu
          if (image.*) |file| fatbin_step.dependOn(&b.addInstallFile(file, b.fmt("fatbin/{s}.fatbin", .{k.name})).step);
      }
      const cuda = runtime(b, target, optimize, if (nvcc != null or prebuilt != null) &images else &.{});
@@ -58,7 +57,7 @@ index b6ffd28..04948fb 100644
      const mods = family(b, target, optimize, cuda, draft_ids);
      const cli = b.createModule(.{ .root_source_file = b.path("zig/src/cli/cuda_main.zig"), .target = target, .optimize = optimize, .link_libc = true });
      cli.addImport("cuda", cuda);
-@@ -110,6 +148,8 @@ pub fn targets(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.bu
+@@ -110,6 +147,8 @@ pub fn targets(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.bu
      const ds_check = b.createModule(.{ .root_source_file = b.path("zig/src/families/dsv41/check_main.zig"), .target = target, .optimize = optimize, .link_libc = true });
      ds_check.addImport("dsv41", engines(b, target, optimize, cuda, mods.lanes, mods.nemotron, mods.core).dsv41);
      b.installArtifact(b.addExecutable(.{ .name = "tf-dsv41-check", .root_module = ds_check }));
@@ -67,7 +66,7 @@ index b6ffd28..04948fb 100644
      const ds_load = b.createModule(.{ .root_source_file = b.path("zig/src/families/dsv41/load_main.zig"), .target = target, .optimize = optimize, .link_libc = true });
      ds_load.addImport("dsv41", ds_check.import_table.get("dsv41").?);
      ds_load.addImport("cuda", cuda);
-@@ -118,6 +158,12 @@ pub fn targets(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.bu
+@@ -118,6 +157,12 @@ pub fn targets(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.bu
      ds_comm.addImport("dsv41", ds_check.import_table.get("dsv41").?);
      ds_comm.addImport("cuda", cuda);
      b.installArtifact(b.addExecutable(.{ .name = "tf-dsv41-comm", .root_module = ds_comm }));
@@ -80,7 +79,7 @@ index b6ffd28..04948fb 100644
      const ds_layer = b.createModule(.{ .root_source_file = b.path("zig/src/families/dsv41/layer_main.zig"), .target = target, .optimize = optimize, .link_libc = true });
      ds_layer.addImport("dsv41", ds_check.import_table.get("dsv41").?);
      ds_layer.addImport("cuda", cuda);
-@@ -150,7 +196,9 @@ pub fn targets(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.bu
+@@ -150,7 +195,9 @@ pub fn targets(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.bu
      ds_lanes.addImport("dsv41", ds_check.import_table.get("dsv41").?);
      ds_lanes.addImport("cuda", cuda);
      ds_lanes.addImport("lanes", mods.lanes);
@@ -91,7 +90,7 @@ index b6ffd28..04948fb 100644
      _ = nativeServer(b, target, optimize, cuda, mods.lanes, mods.nemotron, mods.core, mods.tokenizer, build_options, true);
  }
  
-@@ -159,6 +207,13 @@ fn engines(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builti
+@@ -159,6 +206,13 @@ fn engines(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builti
      // DeepSeek-V4.1-Flash (our port): its module reads the runtime and the lane core, as Nemotron's does
      const dsv41 = b.createModule(.{ .root_source_file = b.path("zig/src/families/dsv41/dsv41.zig"), .target = target, .optimize = optimize, .link_libc = true });
      dsv41.addImport("cuda", cuda);
@@ -14879,7 +14878,7 @@ index 0000000..07db478
 +    }
 +}
 diff --git a/zig/kernels/cuda/dsv41_ops.cu b/zig/kernels/cuda/dsv41_ops.cu
-index 8503b89..acda9d0 100644
+index 8503b89..981b35f 100644
 --- a/zig/kernels/cuda/dsv41_ops.cu
 +++ b/zig/kernels/cuda/dsv41_ops.cu
 @@ -1,3 +1,4 @@
@@ -14887,32 +14886,7 @@ index 8503b89..acda9d0 100644
  // DeepSeek-V4.1 (zig/src/families/dsv41): the torch casts its served forward makes that torch_ops/ does not have.
  // Built like torch_ops (no fast math, --fmad=false --ftz=false); raw device pointers, the caller's stream.
  #include <cuda_runtime.h>
-@@ -19,6 +20,24 @@ extern "C" __global__ void tf_ds_add2_bf16_kernel(const float* g0, const float*
-          i += uint64_t(gridDim.x) * blockDim.x) output[i] = __float2bfloat16_rn(__fadd_rn(g0[i], g1[i]));
- }
- 
-+// Vectorized BF16+BF16 -> BF16 (exact FP32 add in rank order) for half-bandwidth Engram TP2 exchange.
-+extern "C" __global__ void tf_ds_add2_bf16_bf16_kernel(const __nv_bfloat16* g0, const __nv_bfloat16* g1,
-+                                                       __nv_bfloat16* output, uint64_t count) {
-+    const uint64_t pairs = count >> 1;
-+    const __nv_bfloat162* a = reinterpret_cast<const __nv_bfloat162*>(g0);
-+    const __nv_bfloat162* b = reinterpret_cast<const __nv_bfloat162*>(g1);
-+    __nv_bfloat162* o = reinterpret_cast<__nv_bfloat162*>(output);
-+    for (uint64_t i = uint64_t(blockIdx.x) * blockDim.x + threadIdx.x; i < pairs;
-+         i += uint64_t(gridDim.x) * blockDim.x) {
-+        const float2 fa = __bfloat1622float2(a[i]);
-+        const float2 fb = __bfloat1622float2(b[i]);
-+        o[i] = __floats2bfloat162_rn(__fadd_rn(fa.x, fb.x), __fadd_rn(fa.y, fb.y));
-+    }
-+    if ((count & 1u) != 0u && blockIdx.x == 0 && threadIdx.x == 0) {
-+        output[count - 1] = __float2bfloat16_rn(__fadd_rn(__bfloat162float(g0[count - 1]), __bfloat162float(g1[count - 1])));
-+    }
-+}
-+
- // A profile's GPU clock (ns, %globaltimer) when the stream reaches it, appended with its tag: buf[0] the count (reset
- // first when `reset`), then (clock, tag) pairs, at most `cap` (round phase timing; in a graph like any kernel).
- extern "C" __global__ void tf_ds_clock_kernel(uint64_t* buf, uint32_t tag, uint32_t reset, uint32_t cap) {
-@@ -361,6 +380,176 @@ extern "C" __global__ void tf_ds_copy_rows16_kernel(const uint4* src, unsigned l
+@@ -361,6 +362,176 @@ extern "C" __global__ void tf_ds_copy_rows16_kernel(const uint4* src, unsigned l
  // A greedy row's token as sampling.argmax takes it on the host (best = 0; best = i where row[i] > row[best]): the
  // first index of the largest value, a NaN never larger, and 0 when the row's first value is NaN. logits [rows, n] fp32
  // (row stride ld), out [rows] u32; a row a block (1024 threads).
@@ -15089,7 +15063,7 @@ index 8503b89..acda9d0 100644
  extern "C" __global__ void __launch_bounds__(1024) tf_ds_argmax_rows_kernel(const float* logits, unsigned long long ld,
                                                                               int n, unsigned* out) {
      const float* row = logits + (unsigned long long)blockIdx.x * ld;
-@@ -511,3 +700,2816 @@ extern "C" __global__ void tf_ds_vspan_kernel(const unsigned char* types, const
+@@ -511,3 +682,2816 @@ extern "C" __global__ void tf_ds_vspan_kernel(const unsigned char* types, const
          out[i] = ty == 1 ? rows[(long long)row_of[t] * dim + c] : ty == 0 ? start[c] : ty == 2 ? newline[c] : end[c];
      }
  }
@@ -31828,7 +31802,7 @@ index 0000000..8497319
 +    try std.testing.expectEqual(@sizeOf(CMsgHdr), 16);
 +}
 diff --git a/zig/src/cuda/kernels.zig b/zig/src/cuda/kernels.zig
-index 75a4230..6466fa0 100644
+index 75a4230..97dedad 100644
 --- a/zig/src/cuda/kernels.zig
 +++ b/zig/src/cuda/kernels.zig
 @@ -1,3 +1,17 @@
@@ -31862,7 +31836,7 @@ index 75a4230..6466fa0 100644
 +pub const dsv41_x3gm_plan: []const u8 = if (available) &Blob("fatbin_dsv41_x3gm_plan").bytes else &.{};
 +pub const dsv41_x3gm3: []const u8 = if (available) &Blob("fatbin_dsv41_x3gm3").bytes else &.{};
 +pub const dsv41_x3gm3_fp8: []const u8 = if (available) &Blob("fatbin_dsv41_x3gm3_fp8").bytes else &.{};
-+pub const dsv41_x3gm3_nvf4: []const u8 = if (available) &Blob("fatbin_dsv41_x3gm3_nvf4").bytes else &.{};
++pub const dsv41_x3gm3_nvf4: []const u8 = &.{};
 +pub const dsv41_r32_moe: []const u8 = if (available) &Blob("fatbin_dsv41_r32_moe").bytes else &.{};
 +pub const dsv41_r32_moe_plan: []const u8 = if (available) &Blob("fatbin_dsv41_r32_moe_plan").bytes else &.{};
 +pub const dsv41_shared_bm32: []const u8 = if (available) &Blob("fatbin_dsv41_shared_bm32").bytes else &.{};
@@ -39600,10 +39574,10 @@ index d912c90..ae5e60f 100644
  /// x [M, K] (row stride ldx) @ W, the prompt path's arithmetic.
 diff --git a/zig/src/families/dsv41/exl3_x3gm.zig b/zig/src/families/dsv41/exl3_x3gm.zig
 new file mode 100644
-index 0000000..cadc852
+index 0000000..039eb93
 --- /dev/null
 +++ b/zig/src/families/dsv41/exl3_x3gm.zig
-@@ -0,0 +1,1775 @@
+@@ -0,0 +1,1776 @@
 +// BeastLlama 1214 c66a. Added by Random Llama Software, LLC, 2026-12-22. See NOTICE.
 +// SPDX-License-Identifier: Apache-2.0
 +// Copyright 2026 Jay Leaton (https://x.com/jayleaton)
@@ -40158,6 +40132,7 @@ index 0000000..cadc852
 +        k.nvf4_dn_bm128 = @splat(null);
 +        if (nvf4Requested()) {
 +            const b16 = nvf4Blk16Requested();
++            if (cuda.kernels.dsv41_x3gm3_nvf4.len == 0) return error.Nvf4Disabled;
 +            var nm = try cuda.Module.load(d, cuda.kernels.dsv41_x3gm3_nvf4);
 +            errdefer nm.unload();
 +            k.nvf4_rot_quant_w1 = try nm.function("tf_dsv41_x3gm_rot_quant_nvf4_bf16_2_w1");
@@ -53124,7 +53099,7 @@ index 9bd65c4..db3f4a2 100644
  };
 diff --git a/zig/src/families/dsv41/mhc_tp2.zig b/zig/src/families/dsv41/mhc_tp2.zig
 new file mode 100644
-index 0000000..b3fdc21
+index 0000000..b3df180
 --- /dev/null
 +++ b/zig/src/families/dsv41/mhc_tp2.zig
 @@ -0,0 +1,274 @@
@@ -59798,7 +59773,7 @@ index 0000000..d3283cd
 +    try ex(!frameOK(3, 2, 5) and !frameOK(3, 1, 4) and !frameOK(11, 1, 5));
 +}
 diff --git a/zig/src/families/dsv41/ops.zig b/zig/src/families/dsv41/ops.zig
-index a82baee..4174ed9 100644
+index a82baee..172eea8 100644
 --- a/zig/src/families/dsv41/ops.zig
 +++ b/zig/src/families/dsv41/ops.zig
 @@ -1,3 +1,15 @@
@@ -59817,7 +59792,7 @@ index a82baee..4174ed9 100644
  //! The torch operations of the served forward that only move or widen bytes, on TensorFold's own torch-op kernels
  //! (zig/kernels/cuda/torch_ops: pointwise.cu, movement.cu; ours in dsv41_ops.cu) with their development launchers'
  //! geometry: `.float()` of bf16 and fp16 (exact), `.to(bf16)` of fp32 (round to nearest even), `.contiguous()` and row
-@@ -15,6 +27,39 @@ fn blocks(count: usize, threads: usize) u32 {
+@@ -15,19 +27,55 @@ fn blocks(count: usize, threads: usize) u32 {
  /// tf_ds_l2_prefetch_kernel's argument: up to 16 device ranges (their first byte and length).
  pub const Prefetch = extern struct { ptr: [16]u64 = @splat(0), bytes: [16]u64 = @splat(0), n: c_int = 0 };
  
@@ -59857,7 +59832,8 @@ index a82baee..4174ed9 100644
  pub const Ops = struct {
      pointwise: cuda.Module,
      movement: cuda.Module,
-@@ -22,12 +67,14 @@ pub const Ops = struct {
+     family: cuda.Module,
++    engram_bf16_mod: cuda.Module,
      to_f32: cuda.Function,
      f16_to_f32: cuda.Function,
      add2_bf16: cuda.Function,
@@ -59872,7 +59848,7 @@ index a82baee..4174ed9 100644
      block_max: cuda.Function,
      pool_pick: cuda.Function,
      apply_pool: cuda.Function,
-@@ -36,7 +83,85 @@ pub const Ops = struct {
+@@ -36,7 +84,85 @@ pub const Ops = struct {
      gather: cuda.Function,
      copy16: cuda.Function,
      argmax_rows: cuda.Function,
@@ -59958,11 +59934,22 @@ index a82baee..4174ed9 100644
  
      /// The three images (cuda.kernels.torch_pointwise, torch_movement and dsv41_ops, or the fatbins' bytes).
      pub fn load(d: *const cuda.Driver, pointwise: []const u8, movement: []const u8, family: []const u8) !Ops {
-@@ -53,12 +178,14 @@ pub const Ops = struct {
+@@ -46,19 +172,25 @@ pub const Ops = struct {
+         errdefer mv.unload();
+         var fm = try cuda.Module.load(d, family);
+         errdefer fm.unload();
++        const eb_img = struct { const data align(16) = @embedFile("engram_bf16.cubin").*; };
++        var eb = try cuda.Module.load(d, &eb_img.data);
++        errdefer eb.unload();
+         return .{
+             .pointwise = pw,
+             .movement = mv,
+             .family = fm,
++            .engram_bf16_mod = eb,
              .to_f32 = try pw.function("tf_bf16_to_f32_kernel"),
              .f16_to_f32 = try fm.function("tf_ds_f16_to_f32_kernel"),
              .add2_bf16 = try fm.function("tf_ds_add2_bf16_kernel"),
-+            .add2_bf16_bf16 = try fm.function("tf_ds_add2_bf16_bf16_kernel"),
++            .add2_bf16_bf16 = try eb.function("tf_ds_add2_bf16_bf16_kernel"),
              .topk_i64 = try fm.function("tf_ds_topk_i64_kernel"),
              .topk_indices = try fm.function("tf_ds_topk_indices_kernel"),
              .scatter = try fm.function("tf_ds_scatter_rows_kernel"),
@@ -59973,7 +59960,7 @@ index a82baee..4174ed9 100644
              .block_max = try fm.function("tf_ds_block_max_kernel"),
              .pool_pick = try fm.function("tf_ds_pool_pick_kernel"),
              .apply_pool = try fm.function("tf_ds_apply_pool_kernel"),
-@@ -67,17 +194,637 @@ pub const Ops = struct {
+@@ -67,17 +199,638 @@ pub const Ops = struct {
              .gather = try mv.function("tf_gather_rows_kernel"),
              .copy16 = try fm.function("tf_ds_copy_rows16_kernel"),
              .argmax_rows = try fm.function("tf_ds_argmax_rows_kernel"),
@@ -60032,6 +60019,7 @@ index a82baee..4174ed9 100644
 +        if (o.prefill_mod) |*pm| pm.unload();
          o.pointwise.unload();
          o.movement.unload();
++        o.engram_bf16_mod.unload();
          o.family.unload();
          o.* = undefined;
      }
@@ -60611,7 +60599,7 @@ index a82baee..4174ed9 100644
      fn go(f: cuda.Function, s: cuda.Stream, grid: usize, block: u32, args: *cuda.Args) !void {
          try cuda.launch.launch(f, .{ .grid = .{ .x = @intCast(grid) }, .block = .{ .x = block } }, s, args);
      }
-@@ -113,6 +860,16 @@ pub const Ops = struct {
+@@ -113,6 +866,16 @@ pub const Ops = struct {
          try go(o.add2_bf16, s, blocks(count, 256), 256, &a);
      }
  
@@ -60628,7 +60616,7 @@ index a82baee..4174ed9 100644
      /// keys.topk(k, sorted=False).values of unique int64 keys [rows, n] (row stride ks) into top [rows, k], the set in no
      /// particular order (_topk_finish sorts the indices).
      pub fn topkI64(o: *const Ops, s: cuda.Stream, keys: u64, ks: usize, rows: usize, n: usize, k: usize, top: u64) !void {
-@@ -176,14 +933,10 @@ pub const Ops = struct {
+@@ -176,14 +939,10 @@ pub const Ops = struct {
      /// Every 128-byte line of `pf`'s ranges touched into L2 (one block of 128 threads); writes nothing.
      pub fn l2Prefetch(o: *const Ops, s: cuda.Stream, pf: Prefetch) !void {
          if (pf.n == 0) return;
@@ -60645,7 +60633,7 @@ index a82baee..4174ed9 100644
          try cuda.launch.launch(o.l2_prefetch, .{ .grid = .{ .x = 1 }, .block = .{ .x = 128 } }, s, &a);
      }
  
-@@ -282,6 +1035,27 @@ pub const Ops = struct {
+@@ -282,6 +1041,27 @@ pub const Ops = struct {
  
      /// Each row's greedy token (sampling.argmax's: the first largest, a NaN never larger, 0 when the first value is
      /// NaN): out [rows] u32 of logits [rows, n] fp32 (row stride ld floats).
@@ -60673,7 +60661,7 @@ index a82baee..4174ed9 100644
      pub fn argmaxRows(o: *const Ops, s: cuda.Stream, logits: u64, ld: usize, n: usize, rows: usize, out: u64) !void {
          if (rows == 0 or n == 0) return;
          var a: cuda.Args = .{};
-@@ -293,6 +1067,331 @@ pub const Ops = struct {
+@@ -293,6 +1073,331 @@ pub const Ops = struct {
      }
  
      /// The GPU clock (ns) into buf[i] when the stream reaches it (a profile).
@@ -61005,7 +60993,7 @@ index a82baee..4174ed9 100644
      pub fn gpuClock(o: *const Ops, s: cuda.Stream, buf: u64, tag: u32, reset: bool, cap: u32) !void {
          var a: cuda.Args = .{};
          a.add(buf);
-@@ -302,8 +1401,76 @@ pub const Ops = struct {
+@@ -302,8 +1407,76 @@ pub const Ops = struct {
          try go(o.gpu_clock, s, 1, 32, &a);
      }
  
@@ -78218,7 +78206,7 @@ index 0000000..743008a
 +    }
 +};
 diff --git a/zig/src/families/dsv41/weights.zig b/zig/src/families/dsv41/weights.zig
-index df613e4..0d30851 100644
+index df613e4..ddc3fea 100644
 --- a/zig/src/families/dsv41/weights.zig
 +++ b/zig/src/families/dsv41/weights.zig
 @@ -1,3 +1,4 @@
@@ -78438,7 +78426,7 @@ index df613e4..0d30851 100644
          for (w.buffers.items) |*b| b.free();
          for (w.named.items) |n| w.gpa.free(n.name);
          w.buffers.deinit(w.gpa);
-@@ -143,16 +302,6 @@ pub fn strips(src: []const u8, out: []u8, kt: usize, nt: usize, tile: usize) voi
+@@ -143,15 +302,72 @@ pub fn strips(src: []const u8, out: []u8, kt: usize, nt: usize, tile: usize) voi
      };
  }
  
@@ -78449,13 +78437,77 @@ index df613e4..0d30851 100644
 -        const n = @min(buf.len - done, piece);
 -        _ = try f.read(@alignCast(buf[done..][0..n]), base + done, n);
 -        done += n;
--    }
++/// Optional read-only TFDSRK01 delta overlay layered over the sealed base rank cache.
++/// When TF_DS_RANK_OVERLAY is unset or empty, no overlay is opened and RC7 loading is unchanged.
++pub const Overlay = struct {
++    io: std.Io,
++    file: std.Io.File,
++    index: rank_cache.Index,
++    used: []bool,
++    bytes: u64 = 0,
++    hits: usize = 0,
++
++    pub fn open(gpa: std.mem.Allocator, io: std.Io, path: []const u8, base: *const rank_cache.Index) !Overlay {
++        var file = try std.Io.Dir.cwd().openFile(io, path, .{});
++        errdefer file.close(io);
++        const len = try file.length(io);
++        if (len < 16) return error.InvalidRankOverlay;
++        var tail: [16]u8 = undefined;
++        if (try file.readPositionalAll(io, &tail, len - 16) != 16) return error.InvalidRankOverlay;
++        if (!std.mem.eql(u8, tail[8..], rank_cache.magic)) return error.InvalidRankOverlay;
++        const at = std.mem.readInt(u64, tail[0..8], .little);
++        if (at > len - 16 or len - 16 - at > 1 << 30) return error.InvalidRankOverlay;
++        const json = try gpa.alloc(u8, @intCast(len - 16 - at));
++        defer gpa.free(json);
++        if (try file.readPositionalAll(io, json, at) != json.len) return error.InvalidRankOverlay;
++        var index = rank_cache.parseIndex(gpa, json, at) catch return error.InvalidRankOverlay;
++        errdefer index.deinit();
++        const count = index.entries.count();
++        if (count == 0) return error.InvalidRankOverlay;
++        var it = index.entries.iterator();
++        while (it.next()) |kv| {
++            const be = base.get(kv.key_ptr.*) orelse return error.InvalidRankOverlay;
++            const oe = kv.value_ptr.*;
++            if (oe.dtype != be.dtype or oe.rank != be.rank or oe.bytes != be.bytes or
++                !std.mem.eql(usize, oe.shape[0..oe.rank], be.shape[0..be.rank]))
++            {
++                return error.InvalidRankOverlay;
++            }
++        }
++        const used = try gpa.alloc(bool, count);
++        @memset(used, false);
++        return .{ .io = io, .file = file, .index = index, .used = used };
+     }
 -}
--
++
++    pub fn close(o: *Overlay, gpa: std.mem.Allocator) void {
++        gpa.free(o.used);
++        o.index.deinit();
++        o.file.close(o.io);
++        o.* = undefined;
++    }
++
++    pub fn read(o: *Overlay, key: []const u8, gpa: std.mem.Allocator, host: *std.ArrayList(u8)) !?[]u8 {
++        const idx = o.index.entries.getIndex(key) orelse return null;
++        const e = o.index.entries.values()[idx];
++        try host.resize(gpa, @intCast(e.bytes));
++        if (try o.file.readPositionalAll(o.io, host.items, e.offset) != host.items.len) return error.ShortRead;
++        if (!o.used[idx]) {
++            o.used[idx] = true;
++            o.hits += 1;
++            o.bytes += e.bytes;
++        }
++        return host.items;
++    }
++
++    pub fn checkAllUsed(o: *const Overlay) !void {
++        for (o.used) |u| if (!u) return error.UnusedOverlayEntry;
++    }
++};
+ 
  const Loader = struct {
      gpa: std.mem.Allocator,
-     d: *const cuda.Driver,
-@@ -160,103 +309,77 @@ const Loader = struct {
+@@ -160,103 +376,85 @@ const Loader = struct {
      w: *Weights,
      host: std.ArrayList(u8) = .empty,
      aux: std.ArrayList(u8) = .empty,
@@ -78475,8 +78527,10 @@ index df613e4..0d30851 100644
 +    p16_ovl_fp: ?*anyopaque = null,
 +    p16_ovl_hits: usize = 0,
 +    p16_ovl_saved_bytes: u64 = 0,
++    rank_ovl: ?Overlay = null,
  
      fn deinit(L: *Loader) void {
++        if (L.rank_ovl) |*ovl| ovl.close(L.gpa);
 +        if (L.p16_ovl_idx) |*ix| ix.deinit();
 +        if (L.p16_ovl_fp) |fp| {
 +            const fclose_c = struct { extern "c" fn fclose(*anyopaque) c_int; }.fclose;
@@ -78514,6 +78568,9 @@ index df613e4..0d30851 100644
 +    /// The ordinary entry's bytes, valid until the next entry().
      fn entry(L: *Loader, key: []const u8) ![]u8 {
 -        if (L.spanned(key)) |bytes| return bytes;
++        if (L.rank_ovl) |*ovl| {
++            if (try ovl.read(key, L.gpa, &L.host)) |bytes| return bytes;
++        }
          try L.host.resize(L.gpa, try L.src.size(key));
          try L.src.read(key, L.host.items);
          return L.host.items;
@@ -78533,10 +78590,8 @@ index df613e4..0d30851 100644
 -
 -    /// The cache bytes [lo, hi) holding every part experts() reads of a layer; null without a cache or an entry.
 -    fn expertSpan(L: *const Loader, prefixes: []const [3][]u8, pq: anytype) !?[2]u64 {
-+    /// Valid until the next expertEntry(). Its callers synchronously upload or copy before reusing it.
-+    fn expertEntry(L: *Loader, key: []const u8) ![]u8 {
-         const c = switch (L.src) {
-             .cache => |c| c,
+-        const c = switch (L.src) {
+-            .cache => |c| c,
 -            .shards => return null,
 -        };
 -        var kb: [256]u8 = undefined;
@@ -78555,15 +78610,20 @@ index df613e4..0d30851 100644
 -        L.readSpan(lo, hi) catch |err| {
 -            std.log.warn("rank cache: reading bytes {d}..{d} whole failed ({t}); their entries are read one by one", .{ lo, hi, err });
 -            L.span = &.{};
-+            .shards => return L.entry(key),
-         };
+-        };
 -    }
 -
 -    fn readSpan(L: *Loader, lo: u64, hi: u64) !void {
--        const c = switch (L.src) {
--            .cache => |c| c,
++    /// Valid until the next expertEntry(). Its callers synchronously upload or copy before reusing it.
++    fn expertEntry(L: *Loader, key: []const u8) ![]u8 {
++        if (L.rank_ovl) |*ovl| {
++            if (try ovl.read(key, L.gpa, &L.host)) |bytes| return bytes;
++        }
+         const c = switch (L.src) {
+             .cache => |c| c,
 -            .shards => return,
--        };
++            .shards => return L.entry(key),
+         };
 -        if (hi <= lo or hi - lo > max_span) return;
 +        const e = c.index.get(key) orelse return error.MissingEntry;
 +        const need = dio.span(e.offset, e.bytes);
@@ -78603,7 +78663,7 @@ index df613e4..0d30851 100644
      }
  
      /// plain(name, dtype).cuda(): the entry as it is.
-@@ -266,14 +389,65 @@ const Loader = struct {
+@@ -266,14 +464,65 @@ const Loader = struct {
      }
  
      /// linear(prefix, cols, rows): Exl3Linear.from_tensors in strips.
@@ -78674,7 +78734,7 @@ index df613e4..0d30851 100644
          if (w16 % 8 != 0 or nt % 8 != 0) return error.UnexpectedTensor;
          try L.aux.resize(L.gpa, tr.len);
          strips(tr, L.aux.items, kt, nt, w16 * 2);
-@@ -303,19 +477,46 @@ const Loader = struct {
+@@ -303,19 +552,46 @@ const Loader = struct {
      /// shared one, packed as pack_trellises packs them, with prepare's tables. `half`: the rank's intermediate; `gu`:
      /// gate / up's columns of it here (the half, or a 2D node's blocks); `dcols`: down's output columns (null: all).
      fn experts(L: *Loader, p: []const u8, n: usize, half: [2]usize, gu: [2]usize, dcols: ?[2]usize, d: usize) !Experts {
@@ -78725,7 +78785,7 @@ index df613e4..0d30851 100644
              for ([_][]const u8{ "w1", "w3", "w2" }, 0..) |proj, j| prefixes[e][j] = try std.fmt.allocPrint(L.gpa, "{s}.{s}", .{ ep, proj });
          }
          // exl3_parts' (cols, rows) of projection j: gate / up by output columns, down by input rows (and on a 2D
-@@ -332,9 +533,6 @@ const Loader = struct {
+@@ -332,9 +608,6 @@ const Loader = struct {
              }
          };
          const pq: Parts = .{ .gu = gu, .half = half, .dcols = dcols };
@@ -78735,7 +78795,7 @@ index df613e4..0d30851 100644
          // sizes first: one buffer, gate trellises of every expert, then up, then down
          const sizes = try L.gpa.alloc(usize, 3 * e_count);
          defer L.gpa.free(sizes);
-@@ -345,7 +543,8 @@ const Loader = struct {
+@@ -345,7 +618,8 @@ const Loader = struct {
              total += sizes[j * e_count + e];
          };
          var buf = try cuda.DeviceBuffer.alloc(L.d, total);
@@ -78745,7 +78805,7 @@ index df613e4..0d30851 100644
          const ptrs = try L.gpa.alloc(u64, 3 * e_count);
          defer L.gpa.free(ptrs);
          const k2s = try L.gpa.alloc(i32, 3 * e_count);
-@@ -353,21 +552,21 @@ const Loader = struct {
+@@ -353,21 +627,21 @@ const Loader = struct {
          var at: usize = 0;
          for (0..3) |j| for (0..e_count) |e| {
              const key = try plan.partKey(&kb, prefixes[e][j], pq.cols(j), pq.rows(j), "tr");
@@ -78774,7 +78834,7 @@ index df613e4..0d30851 100644
          x.count = @intCast(e_count);
          x.dims = @intCast(d);
          x.width = @intCast(width);
-@@ -381,8 +580,52 @@ const Loader = struct {
+@@ -381,8 +655,52 @@ const Loader = struct {
          }
          x.k2_gu = .{ std.math.maxInt(u32), 0 };
          x.k2_d = .{ std.math.maxInt(u32), 0 };
@@ -78829,7 +78889,7 @@ index df613e4..0d30851 100644
          // stack(mats, j, n): every expert's scale row in order; suh_d is down's input signs on gate / up's blocks
          // (experts2d.prepare: the half's [gu - half), all of it but on a 2D node)
          const off = gu[0] - half[0];
-@@ -394,16 +637,38 @@ const Loader = struct {
+@@ -394,16 +712,38 @@ const Loader = struct {
              .{ .dst = &x.suh_d, .proj = 2, .part = "suh", .len = width, .src_len = down_k, .off = off, .name = "suh_d" },
              .{ .dst = &x.svh_d, .proj = 2, .part = "svh", .len = down_n, .src_len = down_n, .off = 0, .name = "svh_d" },
          };
@@ -78869,7 +78929,7 @@ index df613e4..0d30851 100644
          return x;
      }
  
-@@ -439,32 +704,66 @@ const Loader = struct {
+@@ -439,32 +779,66 @@ const Loader = struct {
              lay.wo_b.plan_n = @intCast(c.hidden);
          }
          if (c.kv_sources.has(i)) {
@@ -78951,7 +79011,7 @@ index df613e4..0d30851 100644
          if (c.engram_layers.has(i)) {
              lay.engram_wkv = try L.linear(try std.fmt.bufPrint(&nb, "{s}.engram.wkv", .{p}), s.engramCols(c), s.range(s.engramRows(c)));
              if (s.pair != null) lay.engram_wkv.?.plan_n = @intCast((c.hc + 1) * c.hidden);
-@@ -485,22 +784,253 @@ const Loader = struct {
+@@ -485,22 +859,264 @@ const Loader = struct {
      }
  };
  
@@ -78986,6 +79046,17 @@ index df613e4..0d30851 100644
 +    if (c.native_1214) try checkNativeEnv(dspark);
 +    const want_attn3b = if (std.c.getenv("TF_DS_ATTN_3B")) |v| std.mem.eql(u8, std.mem.span(v), "1") else false;
 +    if (c.native_1214 and (want_attn3b or s.world != 2 or s.rank >= 2 or s.pair != null)) return error.UnsupportedNativeSplit;
++    const rank_ovl_path: ?[]const u8 = if (std.c.getenv("TF_DS_RANK_OVERLAY")) |v| blk: {
++        const sp = std.mem.span(v);
++        break :blk if (sp.len > 0) sp else null;
++    } else null;
++    if (rank_ovl_path) |ovl_path| {
++        if (src != .cache or want_attn3b) return error.ConflictingProfiles;
++        if (std.c.getenv("TF_DS_P16_OVERLAY")) |pv| {
++            if (std.mem.span(pv).len > 0) return error.ConflictingProfiles;
++        }
++        L.rank_ovl = try Overlay.open(gpa, src.cache.io, ovl_path, src.cache.index);
++    }
 +    if (want_attn3b and src == .cache) {
 +        const fopen_c = struct { extern "c" fn fopen([*:0]const u8, [*:0]const u8) ?*anyopaque; }.fopen;
 +        const fseeko_c = struct { extern "c" fn fseeko(*anyopaque, i64, c_int) c_int; }.fseeko;
@@ -79206,7 +79277,7 @@ index df613e4..0d30851 100644
      if (dspark and c.dspark_block > 0) {
          const blocks = try gpa.alloc(Layer, c.draft_layers);
          errdefer gpa.free(blocks);
-@@ -516,11 +1046,245 @@ pub fn load(gpa: std.mem.Allocator, d: *const cuda.Driver, src: Source, c: Confi
+@@ -516,11 +1132,249 @@ pub fn load(gpa: std.mem.Allocator, d: *const cuda.Driver, src: Source, c: Confi
              .main_norm = try L.plain("mtp.0.main_norm.weight", null),
              .norm = try L.plain(try std.fmt.bufPrint(&tb, "{s}.norm.weight", .{last}), null),
              .markov_embed = try L.plain(try std.fmt.bufPrint(&tb, "{s}.markov_head.embed.weight", .{last}), null),
@@ -79450,12 +79521,16 @@ index df613e4..0d30851 100644
 +            }
 +        }
 +    }
++    if (L.rank_ovl) |*ovl| {
++        try ovl.checkAllUsed();
++        std.debug.print("BEAST_RANK_OVERLAY rank={d} entries={d} bytes={d}\n", .{ s.rank, ovl.hits, ovl.bytes });
++    }
 +    if (L.expert_reads > 0) std.log.info("rank cache: expert reads={d} aligned_bytes={d} read_ns={d} cap_bytes={d}",
 +        .{ L.expert_reads, L.expert_aligned_bytes, L.expert_read_ns, expert_stage_bytes });
      return w;
  }
  
-@@ -535,63 +1299,101 @@ test "strips: each 128-column block's tiles in k order" {
+@@ -535,63 +1389,186 @@ test "strips: each 128-column block's tiles in k order" {
      try std.testing.expectEqualSlices(u8, &want, &out);
  }
  
@@ -79606,6 +79681,91 @@ index df613e4..0d30851 100644
 +    if (dspark) {
 +        inline for (.{ "TF_DS_L2_MARKOV", "TF_DS_MTP_FT", "TF_DS_STEP_COUPLER", "TF_DS_STIEFEL_LORA", "TF_DS_EAQ_ADAPTER", "TF_DS_2HOP_BRIDGE", "TF_DS_LIVE_BRIDGE", "TF_DS_MTP_K2", "TF_DS_P187_FORK_PROBE" }) |flag| try invalid(flag);
 +    }
++}
++
++test "rank overlay: overrides plain and EXL3 entries, verifies consumption, and fails closed" {
++    const io = std.testing.io;
++    var tmp = std.testing.tmpDir(.{ .iterate = true });
++    defer tmp.cleanup();
++    const a = std.testing.allocator;
++    var arena: std.heap.ArenaAllocator = .init(a);
++    defer arena.deinit();
++    const aa = arena.allocator();
++
++    const base_name = "rank0of2-base.bin";
++    try rank_cache.writeFake(aa, io, tmp.dir, base_name, &.{
++        .{ .key = "layers.10.ffn.gate.bias|torch.float32", .dtype = "float32", .shape = &.{4}, .fill = 1 },
++        .{ .key = "layers.10.ffn.shared_experts.w2|None|(0, 1152)|tr", .dtype = "int16", .shape = &.{4}, .fill = 2 },
++        .{ .key = "layers.10.ffn.shared_experts.w2|None|(0, 1152)|suh", .dtype = "float16", .shape = &.{4}, .fill = 3 },
++        .{ .key = "layers.10.ffn.shared_experts.w2|None|(0, 1152)|svh", .dtype = "float16", .shape = &.{4}, .fill = 4 },
++        .{ .key = "keep.untouched|torch.float32", .dtype = "float32", .shape = &.{4}, .fill = 5 },
++    });
++    var base_ix = try rank_cache.open(a, io, tmp.dir, base_name);
++    defer base_ix.deinit();
++    var base_file = try tmp.dir.openFile(io, base_name, .{});
++    defer base_file.close(io);
++
++    const ok_name = "rank0-ok.ovl";
++    try rank_cache.writeFake(aa, io, tmp.dir, ok_name, &.{
++        .{ .key = "layers.10.ffn.gate.bias|torch.float32", .dtype = "float32", .shape = &.{4}, .fill = 11 },
++        .{ .key = "layers.10.ffn.shared_experts.w2|None|(0, 1152)|tr", .dtype = "int16", .shape = &.{4}, .fill = 22 },
++        .{ .key = "layers.10.ffn.shared_experts.w2|None|(0, 1152)|suh", .dtype = "float16", .shape = &.{4}, .fill = 33 },
++        .{ .key = "layers.10.ffn.shared_experts.w2|None|(0, 1152)|svh", .dtype = "float16", .shape = &.{4}, .fill = 44 },
++    });
++    const ok_path = try std.fs.path.join(a, &.{ ".zig-cache", "tmp", &tmp.sub_path, ok_name });
++    defer a.free(ok_path);
++    var l: Loader = .{
++        .gpa = a,
++        .d = undefined,
++        .src = .{ .cache = .{ .file = base_file, .index = &base_ix, .io = io } },
++        .w = undefined,
++        .rank_ovl = try Overlay.open(a, io, ok_path, &base_ix),
++    };
++    defer l.deinit();
++
++    const bias = try l.entry("layers.10.ffn.gate.bias|torch.float32");
++    try std.testing.expectEqual(@as(usize, 16), bias.len);
++    try std.testing.expectEqual(@as(u8, 11), bias[0]);
++    try std.testing.expectError(error.UnusedOverlayEntry, l.rank_ovl.?.checkAllUsed());
++
++    const tr = try l.expertEntry("layers.10.ffn.shared_experts.w2|None|(0, 1152)|tr");
++    try std.testing.expectEqual(@as(u8, 22), tr[0]);
++    const suh = try l.expertEntry("layers.10.ffn.shared_experts.w2|None|(0, 1152)|suh");
++    try std.testing.expectEqual(@as(u8, 33), suh[0]);
++    const svh = try l.expertEntry("layers.10.ffn.shared_experts.w2|None|(0, 1152)|svh");
++    try std.testing.expectEqual(@as(u8, 44), svh[0]);
++    try l.rank_ovl.?.checkAllUsed();
++    try std.testing.expectEqual(@as(usize, 4), l.rank_ovl.?.hits);
++    try std.testing.expectEqual(@as(u64, 40), l.rank_ovl.?.bytes);
++
++    // Non-overlaid entry still reads from base
++    const keep = try l.entry("keep.untouched|torch.float32");
++    try std.testing.expectEqual(@as(u8, 5), keep[0]);
++
++    // Unknown key fails closed
++    const bad_key_name = "bad-key.ovl";
++    try rank_cache.writeFake(aa, io, tmp.dir, bad_key_name, &.{
++        .{ .key = "missing.key|torch.float32", .dtype = "float32", .shape = &.{4}, .fill = 9 },
++    });
++    const bad_key_path = try std.fs.path.join(a, &.{ ".zig-cache", "tmp", &tmp.sub_path, bad_key_name });
++    defer a.free(bad_key_path);
++    try std.testing.expectError(error.InvalidRankOverlay, Overlay.open(a, io, bad_key_path, &base_ix));
++
++    // Shape / dtype mismatch fails closed
++    const bad_shape_name = "bad-shape.ovl";
++    try rank_cache.writeFake(aa, io, tmp.dir, bad_shape_name, &.{
++        .{ .key = "layers.10.ffn.gate.bias|torch.float32", .dtype = "float32", .shape = &.{2}, .fill = 9 },
++    });
++    const bad_shape_path = try std.fs.path.join(a, &.{ ".zig-cache", "tmp", &tmp.sub_path, bad_shape_name });
++    defer a.free(bad_shape_path);
++    try std.testing.expectError(error.InvalidRankOverlay, Overlay.open(a, io, bad_shape_path, &base_ix));
++
++    // Empty overlay fails closed
++    const empty_name = "empty.ovl";
++    try rank_cache.writeFake(aa, io, tmp.dir, empty_name, &.{});
++    const empty_path = try std.fs.path.join(a, &.{ ".zig-cache", "tmp", &tmp.sub_path, empty_name });
++    defer a.free(empty_path);
++    try std.testing.expectError(error.InvalidRankOverlay, Overlay.open(a, io, empty_path, &base_ix));
  }
 diff --git a/zig/src/native/cuda.zig b/zig/src/native/cuda.zig
 index a6eae70..70ef2ca 100644
