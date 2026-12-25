@@ -1,53 +1,48 @@
-# BeastLlama-dsv41-1214-v1.2.1
+# BeastLlama-dsv41-1214-v1.3
 
-**December 25, 2026 · Exact-division release fixing the v1.2 `dsv41_ops` compiler regression**
+**December 25, 2026 · Row-gated R32 compressed attention (`>= 2,048` rows) on the exact CUDA 13.3 v1.2.1 engine**
 
 [Model and weights (v1.0)](https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1214-BeastLlama/tree/v1.0) · [Setup instructions](README.md) · [Credits and licenses](CREDITS.md) · [Engine delta](engine/README.md)
 
-The release tag is `v1.2.1`. Chat clients continue to use `BeastLlama-dsv41-1214` for the API model ID.
+The release tag is `v1.3`. Chat clients continue to use `BeastLlama-dsv41-1214` for the API model ID.
 
-**Benchmarks are important, but user experience is paramount.** v1.2.1 catches and fixes the root cause behind v1.2's decode/TTFT/smoothness regressions: adding `tf_ds_add2_bf16_bf16_kernel` to `dsv41_ops.cu` caused host `nvcc 13.0` to recompile all 64 hot decode/draft kernels (shifting registers across 17 hot kernels). Isolating that single kernel into standalone CUDA 13.3 `engram_bf16.cubin`, restoring `dsv41_ops.fatbin` byte-identical to v1.1 (CUDA 13.3.73), and removing dead `3.91 MB` `dsv41_x3gm3_nvf4.fatbin` delivers a build that **beats both v1.0 and v1.2 across ReceiptBench decode, concurrency, TTFT, ITL, staggered C4 gap, and 32K replay**, while restoring **`47/47` ReceiptBench `exact`-division checks** (`1,048,526` ctx probed, both ranks, `43` weight files hashed).
+**Benchmarks are important, but user experience is paramount.** v1.3 keeps every v1.2.1 CUDA 13.3 decode/draft kernel fix intact and solves the tradeoff we caught in v1.2: our fast R32 compressed-attention kernel (`TF_R32_ATTN=1`, `TF_R32_ATTN_MODE=comp`) regressed short tool-calling turns, so v1.2 held it back. Adding a single 1-file row gate (`TF_R32_ATTN_MIN_ROWS=2048` in `r32_attn.zig`) routes **short tool turns (`< 2,048` rows) to Triton** and **long prefill chunks (`>= 2,048` rows) to R32 compressed attention**, delivering faster long-context reading, faster retrieval, faster decode, and **`94` OFF (`0` warnings) / `94` ON (`1` warning: `TC-58`)** across the full 109-case Tool-Eval Hard Mode suite.
 
 ## Included
 
-- **Engine patch (`v1.2.1`):** cumulative `engine/beastllama-v121.patch` (`bc19cb32...`, `4,310,568 B`) over pinned TensorFold 1.0.2 (`fbbc97132cd004237d9887b8d3185896efaedc5c`), round-trip verified across **1,189** files (inventory `2a21f30c...`).
-- **40 embedded CUDA fatbins + 5 embedded cubins:** `engine/fatbins.sha256` (`7df477be...`), restoring v1.1 `dsv41_ops.fatbin` (`542a7b971349...`, CUDA 13.3.73), adding standalone `engine/cuda/engram_bf16.cu` (`e5f84e48...` -> `engram_bf16.cubin` `803a182c...`, 48 regs, 0 spills), and removing dead `dsv41_x3gm3_nvf4.fatbin` from `kernels.zig` and `zig/build/cuda.zig`.
-- **Prebuilt Linux ARM64 executables:** `beastllama-1214-linux-arm64-v1.2.1.tar.gz` (`41,236,320 B`, SHA-256 `5c3b0e7980a1c81026554537046f3c921b07aa601356d272e2bf2af2be4c415a`, 41 regular files matching v1.2/v1.1 layout).
-- **Opt-in `TF_DS_RANK_OVERLAY`:** read-only `TFDSRK01` delta overlay support in `weights.zig` (zero overhead and no file opened when unset; incompatible flags fail closed).
-- **Unchanged v1.0/v1.2 assets:** StageB EXL3 weights (all 384 routed experts retained), K4 draft heads, native Engram files, `beastllama-1214-runtime-v1.0.tar.gz` (258 kit files) and `serve/v12.env` (`TF_R32_ATTN=0`, `TF_DS_X3GM_NVF4=0`, `TF_RDMA_F16=0`, `--prompt-cache-gib 0.75`).
+- **Engine patch (`v1.3`):** cumulative `engine/beastllama-v13.patch` (`7e83b969...`, `4,310,796 B`) over pinned TensorFold 1.0.2 (`fbbc97132cd004237d9887b8d3185896efaedc5c`), round-trip verified across **1,189** files (inventory `f7b3c22a...`). Exact code delta over v1.2.1 is **1 file**: `zig/src/families/dsv41/r32_attn.zig` adds `TF_R32_ATTN_MIN_ROWS` (default `2048`) and updates its unit test.
+- **Unchanged 40 embedded CUDA fatbins + 5 embedded cubins:** exact v1.1/v1.2.1 CUDA 13.3.73 `dsv41_ops.fatbin` (`542a7b971349...`), standalone `engram_bf16.cubin` (`803a182c...`), `gu160.cubin` (`e3f93d86...`), and dead `dsv41_x3gm3_nvf4.fatbin` stays removed.
+- **Prebuilt Linux ARM64 executables:** `beastllama-1214-linux-arm64-v1.3.tar.gz` (`41,236,456 B`, SHA-256 `ea34fcaf423c7b9a526b2eeaf2d7d0b02dc957b6b043a47d466cd284e1aaa92c`, 41 regular files matching v1.2.1/v1.2/v1.1 layout).
+- **Serving profile:** `serve/v13.env` enables `TF_R32_ATTN=1`, `TF_R32_ATTN_MODE=comp`, `TF_R32_ATTN_QREG=0`, `TF_R32_ATTN_MIN_ROWS=2048`, `TF_DS_GRAPH_CAP=64`, `TF_RDMA_F16=0`, `TF_DS_X3GM_NVF4=0`, and `--prompt-cache-gib 0.75`. Also rolls in the post-v1.2.1 `main` (`0b0490b`) quickstart, container-name, overlay pass-through, and documentation fixes.
+- **Unchanged v1.0 assets:** StageB EXL3 weights (all 384 routed experts retained, zero pruning), K4 draft heads, native Engram files, and `beastllama-1214-runtime-v1.0.tar.gz` (258 kit files).
 
-## Measured results (two local DGX Sparks, ReceiptBench `0.4.0` + 7-lane SparkModelBench)
+## Measured results (two local DGX Sparks, `v1.3a leg1` with identical runtime logic)
 
-| Check | v1.0 (`184fd692`) | v1.2 (`d03ce568`) | **v1.2.1 (`0d4bf7fd`)** |
+| Check | v1.0 (`c66a`) | v1.2.1 (`0d4bf7fd`) | **v1.3 (`leg1`)** |
 | --- | ---: | ---: | ---: |
-| ReceiptBench C1 draft / adv (tok/s) | 63.18 / 43.95 | 62.84 / 43.02 | **63.64 / 44.05** |
-| ReceiptBench C4 / C8 agg (tok/s) | 100.48 / 122.40 | 98.64 / 119.68 | **100.96 / 123.12** |
-| ReceiptBench TTFT p50 / p95 (ms) | 392.0 / 2,996.9 | 403.0 / 3,039.1 | **391.0 / 2,977.2** |
-| ReceiptBench ITL p99 C1 / p95 C8 (ms) | 78.14 / 196.49 | 80.12 / 196.52 | 79.25 / **192.24** |
-| ReceiptBench staggered C4 gap / wall | 195.4 ms / 35.0 s | 193.4 ms / 33.9 s | **188.1 ms / 33.3 s** |
-| ReceiptBench 32K replay / speedup | 102.0 ms / 73.29x | 102.3 ms / 62.83x | **96.3 ms / 73.82x** |
-| ReceiptBench spread / peak temp | 1.67% / 84C | 3.65% / 83C | **1.45% / 81C** |
-| ReceiptBench Tool-Eval OFF / ON | 94 / 93 | 94 / 93 | **94 / 93** |
-| ReceiptBench NLL / ctx / division | 1.625388 / 1,048,527 / exact | 1.625388 / 131,067 / undisclosed | **1.625388 / 1,048,526 / exact** |
-| SMB quality / needles | 12/12 / 24/24 (117.8 s) | 12/12 / 24/24 (103.1 s) | **12/12 / 24/24 (104.0 s)** |
-| SMB prefill 32K / 64K / 262K (tok/s) | 4,025 / 4,213 / 4,266 | **5,441 / 5,367 / 5,158** | **5,390 / 5,342 / 5,082** |
-| SMB decode code / prose / struct | 72.7 / 48.7 / 127.3 | 72.7 / 48.8 / 136.9 | 72.3 / 48.7 / **137.3** |
-| SMB concurrency C1 / C2 / C4 / C8 | 53.7 / 74.5 / 102.2 / 138.2 | 54.6 / 75.3 / 102.3 / 137.6 | 53.0 / **81.3** / 101.4 / **141.4** |
-| Prompt NLL (short / 32K / all, 0 nf) | 1.302225 / 0.558421 / n/a | 1.302225 / **0.558402** / **0.876831** | **1.302225 / 0.558402 / 0.876831** |
-| Daily tasks (`40`) / non-pow2 + cancel | 40/40 (0) / n/a | 40/40 (0) / 8/8 (0.59 s) | **40/40 (0) / 8/8 (0.51 s)** |
+| SMB cold prefill 64K (tok/s) | 4,213 | 5,342 | **5,532** |
+| SMB cold prefill 131K (tok/s) | 4,335 | n/a | **5,517** |
+| SMB cold prefill 262K (tok/s / s) | 4,266 | 5,082 | **5,489** (47.8 s) |
+| SMB needles (24/24) | 117.8 s | 104.0 s | **97.9 s** |
+| SMB decode code / prose / struct | 72.7 / 48.7 / 127.3 | 72.3 / 48.7 / 137.3 | **72.9 / 49.0 / 137.4** |
+| SMB conc C1 / C2 / C4 / C8 | 53.7 / 74.5 / 102.2 / 138.2 | 53.0 / 81.3 / 101.4 / 141.4 | **53.9** / 80.5 / **104.3** / 139.3 |
+| Tool-Eval 109 Hard Mode OFF / ON | 94 / 93 | 94 / 93 | **94 (0w) / 94 (1w: TC-58)** |
+| Prompt NLL (short / 32K / all, 0 nf) | 1.302225 / 0.558421 / n/a | 1.302225 / 0.558402 / 0.876831 | **1.302225** / 0.558567 / 0.876926 |
+| Daily tasks (`40`, 0 unsafe) | 40/40 | 40/40 | **40/40** |
+| Non-pow2 (`8/8`) + mid-fill cancel | n/a | 8/8 (0.51 s) | **8/8 (0.47 s)** |
+| Mixed heavy vision + text (42K fresh) | n/a | n/a | **47.6 s** (13.5 s fresh, 0 swap/OOM) |
 
 ## Build and binary verification
 
-- **`tensorfold-native`:** `68d91e0aa8e748eaf7df032a1be708ff0b91769414b4dde7dc3abdb48f34167d`
-- **`tf-dsv41-lanes`:** `c17b77925edbf65bbcf464ac43155d0149c990f7887c05043ae12a59c0a01e8c`
-- Passed cold `Gemini Neon (XHigh)` code & packaging audit (`0` P0 defects; caught `zig/build/cuda.zig` line 56 P1 fixed in this release).
-- Zero errors, Xids or OOM kills across all ReceiptBench, SparkModelBench, Daily Driver, non-pow2 and vision runs.
+- **`tensorfold-native`:** `d34fe1152110977688d2791b7d6c4cc61b8eecbaab1a4d83e237ec17baab80a0`
+- **`tf-dsv41-lanes`:** `adcf6fb627ff3796d3171ed48b551f473496f7e2b47e38e5d31ceb7dd0a4c908`
+- **Tests & build:** `22/22` Zig test steps succeeded (**619/619** host tests passed including updated `r32_attn.zig` `>= 2,048` row guard), `10/10` ARM64 build steps succeeded, `0` faults/Xids/OOMs across all qualification lanes.
 
 ## Known open limits
 
-- Single-shot ReceiptBench cold 32K `prefix_replay` measured `4,041 tok/s` (vs `5,390 tok/s` warm-session SMB cold 32K), likely cold Engram page cache after hashing 200 GB of weights prior to launch.
-- On SMB staggered C4, stream 0 hit a `558 ms` median gap during stream 1 prefill (streams 1–3 stayed `164–166 ms`), and a later rerun saw `547–775 ms` synchronous pauses during incoming 15K prefill, while ReceiptBench staggered C4 improved (`188.1 ms` vs `193.4 ms`). SparkModelBench PR #205 remains on `v1.2` (`73.9`) while v1.3 investigates the stall.
-- Synthetic far-image boundary test retains the existing far-image count miss.
-- Optional Unlocked/uncensored profile remains closed for v1.2.1: testing `Spellbreak` (MIT) + `Penance v0.4` / local `catpt` L24..39 LoRA (Apache-2.0) across `U5`, `U5c`, `U5d`, and `U6` found no variant clearing fidelity, history, `dd40`, and Tool-Eval simultaneously without compromise. Standard `v1.2.1` remains the active build.
+- Measured qualification numbers above come from `v1.3a leg1` (`b1a8302c...` / `3c18907c...`); the published rebuilt `v1.3` binaries (`d34fe115...` / `adcf6fb6...`) differ only in the `r32_attn.zig` unit-test `wsrc_rows` line (zero runtime code diff) and pass smoke checks on `:8899`. Fresh ReceiptBench `0.4.0` and full 7-lane SparkModelBench runs on the exact published rebuilt `v1.3` binaries are pending.
+- **SMB staggered C4:** `v1.3a leg1` measured **203.7–293.9 ms** worst visible gaps across its 4 runs (`31.55–33.07 s` wall, `14.29–15.15 s` max start) — far better than `v1.2.1`'s `547–775 ms` spike, though still above our `<= 200 ms` target. Live kernel diagnostics (`vmstat`) confirmed **both Sparks hit memory-compaction/direct-reclaim stalls** while `94%` of unified RAM is occupied (zero GPU throttling: `2,346–2,509 MHz`, max `79 C`).
+- **Held-back experiments:** `TF_R32_ATTN_QREG=1` (`comp_qreg`, `5,974 tok/s` peak at 131K, `+0.0018` 32K NLL) stays opt-in pending full 109-case Tool-Eval. `GU`-only `NVFP4` (`blk16` `+0.0027`, `fix0.5` `+0.0059` 32K NLL) and fused `3-term mxf4nvf4 Q@K` (`3.45 ms` vs `comp_qreg` `1.73 ms` from `112 B` register spills) were rejected. Optional Unlocked/uncensored profile remains closed.
+- Synthetic far-image boundary test retains the existing far-image count miss. 1M-token accuracy, full-workday reliability, and 4-Spark equivalence remain unverified.
 
-Thank you to [RunPod](https://www.runpod.io) (RunPod.io) for the on-demand multi-GPU compute behind our earlier speculative drafter training, teacher capture, EXL3 calibration and polishing experiments. That work helped us share this recipe with the local AI community. All v1.2.1 engineering, qualification and serving benchmarks ran entirely on two local DGX Sparks.
+Thank you to [RunPod](https://www.runpod.io) (RunPod.io) for the on-demand multi-GPU compute behind our earlier speculative drafter training, teacher capture, EXL3 calibration and polishing experiments. That work helped us share this recipe with the local AI community. All v1.3 engineering, qualification and serving benchmarks ran entirely on two local DGX Sparks.

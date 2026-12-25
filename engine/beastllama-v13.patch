@@ -68857,10 +68857,10 @@ index d792bd6..53af080 100644
 +}
 diff --git a/zig/src/families/dsv41/r32_attn.zig b/zig/src/families/dsv41/r32_attn.zig
 new file mode 100644
-index 0000000..ad4666c
+index 0000000..a3e2e81
 --- /dev/null
 +++ b/zig/src/families/dsv41/r32_attn.zig
-@@ -0,0 +1,169 @@
+@@ -0,0 +1,175 @@
 +// BeastLlama 1214 c66a. Added by Random Llama Software, LLC, 2026-12-22. See NOTICE.
 +// SPDX-License-Identifier: Apache-2.0
 +// Copyright 2026 Jay Leaton (https://x.com/jayleaton)
@@ -68938,8 +68938,14 @@ index 0000000..ad4666c
 +    return addr != 0 and addr % bytes == 0;
 +}
 +
++fn minRows() usize {
++    const env = std.c.getenv("TF_R32_ATTN_MIN_ROWS") orelse return 2048;
++    const v = std.fmt.parseInt(usize, std.mem.span(env), 10) catch return 2048;
++    return if (v < 129) 129 else v;
++}
++
 +fn prepare(a: Attn, comp_rows: usize, cos: u64, sin: u64) ?Args {
-+    if (a.rows <= 128 or a.rows > 8192 or a.h != 32 or a.hd != 512 or a.window != 128 or
++    if (a.rows < minRows() or a.rows > 8192 or a.h != 32 or a.hd != 512 or a.window != 128 or
 +        a.wsrc_rows < a.rows or a.wsrc_rows > a.rows + 127 or a.ring or a.ring_rows != 0 or
 +        a.wbase != null or a.cbase != null or a.tree != null or a.rot != null or
 +        @as(u32, @bitCast(a.scale)) != 0x3d3504f3) return null;
@@ -69009,11 +69015,11 @@ index 0000000..ad4666c
 +        .wlo = 0x400,
 +        .pos = 0x500,
 +        .sink = 0x600,
-+        .rows = 129,
++        .rows = 2048,
 +        .h = 32,
 +        .hd = 512,
 +        .window = 128,
-+        .wsrc_rows = 256,
++        .wsrc_rows = 2048,
 +        .ring = false,
 +        .scale = 0.044194173,
 +    };
@@ -69026,8 +69032,8 @@ index 0000000..ad4666c
 +    a.ring = true;
 +    try t.expect(prepare(a, 32, 0x700, 0x800) == null);
 +    a.ring = false;
-+    a.rows = 128;
-+    a.wsrc_rows = 128;
++    a.rows = 2047;
++    a.wsrc_rows = 2047;
 +    try t.expect(prepare(a, 32, 0x700, 0x800) == null);
 +}
 diff --git a/zig/src/families/dsv41/r32_cut.zig b/zig/src/families/dsv41/r32_cut.zig

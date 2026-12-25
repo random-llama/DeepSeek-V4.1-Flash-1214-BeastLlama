@@ -1,7 +1,7 @@
-BeastLlama 1214, TensorFold v1.2.1 engine sources
+BeastLlama 1214, TensorFold v1.3 engine sources
 Copyright 2026 Random Llama Software, LLC
 Engineered by Robert Hattala, https://randomllama.dev
-Released changes dated 2026-12-22 (c66a), 2026-12-23 (c81b / v1.1), 2026-12-24 (v1.2 / r0e1) and 2026-12-25 (v1.2.1)
+Released changes dated 2026-12-22 (c66a), 2026-12-23 (c81b / v1.1), 2026-12-24 (v1.2 / r0e1), 2026-12-25 (v1.2.1) and 2026-12-25 (v1.3)
 
 The original BeastLlama changes in this engine directory are offered under
 the Apache License, Version 2.0. The full license is in licenses/tensorfold/LICENSE.
@@ -13,6 +13,25 @@ and grants when redistributing. The historical notices cover larger upstream
 projects. Only their applicable terms and attributions follow the files here.
 The CUDA toolkit, model data, third-party runtime assets and benchmark projects
 are separate works with their own terms.
+
+v1.3 additions dated 2026-12-25
+
+* Exact 1-file code delta over v1.2.1: zig/src/families/dsv41/r32_attn.zig adds
+  minRows() (TF_R32_ATTN_MIN_ROWS, default 2048, floor 129) so short tool turns
+  (<2,048 rows) remain on Triton while long prefill chunks (>=2,048 rows) use
+  R32 compressed attention, plus updated unit tests.
+* Enables TF_R32_ATTN=1, TF_R32_ATTN_MODE=comp, TF_R32_ATTN_QREG=0 and
+  TF_R32_ATTN_MIN_ROWS=2048 in serve/v13.env (renamed from serve/v12.env).
+  All 384 routed experts retained, zero pruning, TF_RDMA_F16=0,
+  TF_DS_X3GM_NVF4=0.
+* All 40 embedded CUDA fatbins (including exact v1.1 dsv41_ops.fatbin,
+  SHA-256 542a7b971349f291af6ba6e6019daad6cf9f7b2428ba2a5c66d3bf082dfc6154)
+  and 5 CUDA 13.3.73 embedded cubins (ordered48, chain58, mhc_finish, gu160,
+  engram_bf16) are unchanged from v1.2.1.
+* Published v1.3 ELFs: tensorfold-native
+  (d34fe1152110977688d2791b7d6c4cc61b8eecbaab1a4d83e237ec17baab80a0) and
+  tf-dsv41-lanes
+  (adcf6fb627ff3796d3171ed48b551f473496f7e2b47e38e5d31ceb7dd0a4c908).
 
 v1.2.1 additions dated 2026-12-25
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Random Llama Software, LLC
-"""Reconstruct the v1.2.1 public source tree in a new directory, offline."""
+"""Reconstruct the v1.3 public source tree in a new directory, offline."""
 
 import argparse
 import hashlib
@@ -13,8 +13,8 @@ import tarfile
 HERE = Path(__file__).resolve().parent
 PIN = "fbbc97132cd004237d9887b8d3185896efaedc5c"
 BASE = "662bbd779ba7e39f2038bd59349c1942fc0daed7a54df5bb6bc7e535e35df8e2"
-PATCH = "bc19cb32e3d7ed7a9e3e4dfc63f0e50188cc5384e4983534ef5420e80519d0f6"
-PUBLIC = "2a21f30cc25cdfe2c90b0bdafc02b43ffdb163594c2d462ddf0aca74b2cc7055"
+PATCH = "7e83b9697511f832f0b1ffc65c3e104ccea464248625d72510dce5629c62df1c"
+PUBLIC = "f7b3c22a04682afc71669f9fa52e6deda295f3ad84193ae2053688300e0f6bd5"
 
 
 def digest(data):
@@ -27,9 +27,9 @@ def inventory(files):
 
 def reconstruct(archive, destination):
     manifest = (HERE / "source.sha256").read_bytes()
-    patch = (HERE / "beastllama-v121.patch").read_bytes()
+    patch = (HERE / "beastllama-v13.patch").read_bytes()
     if digest(manifest) != PUBLIC or digest(patch) != PATCH:
-        raise SystemExit("Source inventory or patch differs from the v1.2.1 release. Use LF checkouts.")
+        raise SystemExit("Source inventory or patch differs from the v1.3 release. Use LF checkouts.")
     selected = {line[66:] for line in manifest.decode().splitlines()}
     # Read only the pinned regular files. Archive paths never control output paths.
     files = {}
