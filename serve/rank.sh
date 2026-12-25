@@ -45,6 +45,11 @@ settings=(
   "TF_DS_KIT=$KIT" "TENSORFOLD_CUDA_KERNELS=$KIT/aot" "TF_DS_TOKEN_MAP=$KIT/token_map.json"
   "TF_DS_ENGRAM=$ENGRAM" "TF_DS_RANK_CACHE=$RANK_DIR" "TF_DS_P16_DIR=$HEADS_DIR"
 )
+if [[ -n ${TF_DS_RANK_OVERLAY:-} ]]; then
+  [[ -f $TF_DS_RANK_OVERLAY && ! -L $TF_DS_RANK_OVERLAY && -r $TF_DS_RANK_OVERLAY ]] ||
+    fail "TF_DS_RANK_OVERLAY must be a readable regular file"
+  settings+=("TF_DS_RANK_OVERLAY=$TF_DS_RANK_OVERLAY")
+fi
 unset "${!TF_@}" "${!TENSORFOLD_@}" EXPERT_TOPP
 while IFS= read -r line; do
   [[ -z $line || $line == '#'* ]] && continue

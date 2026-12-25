@@ -30,7 +30,7 @@ The helper checks both machines, downloads the unchanged **v1.0** weights and ru
 
 Keep the API on loopback. The shorter API ID preserves client compatibility.
 
-- **Before downloading**, append `--check` for a preflight. Append `--stop` to stop just this v1.2 deployment.
+- **Before downloading**, append `--check` for a preflight. Append `--stop` to stop just this v1.2.1 deployment.
 - **Both nodes** need Python 3.10+, rsync, Docker with NVIDIA GPU support, working RDMA and access to the NVIDIA container registry. The first Spark also needs Git and SSH. Use a private network.
 - **Free space for first setup** is about 640 GB on the first Spark and 320 GB on the second, plus 40 GB each for the image if missing.
 - **After startup**, run `curl --noproxy '*' -fsS http://127.0.0.1:8899/health` on the first Spark. Check for `status` = `ok`, `warming` = `false` and the expected model ID. Keep real tool actions permissioned.
@@ -88,11 +88,11 @@ Note: ReceiptBench single-shot cold 32K `prefix_replay` measured `4,041 tok/s` (
 ### Where it still falls short
 
 - **Redaction timeout:** expected to remain near ~300 s (solo decode speed is essentially flat vs v1.1).
-- **Staggered C4:** **all 4 runs cleared our 200 ms pause target (`165.2–166.6 ms`)**; median wall time (`32.15 s`) and worst start (`14.97 s`) remain above internal 26 s / 10 s goals.
+- **Staggered C4:** ReceiptBench `0.4.0` improved to **`188.1 ms` max gap / `33.3 s` wall** (vs `v1.2` `193.4 ms / 33.9 s`). On SparkModelBench, stream 0 hit a `558 ms` median gap during stream 1 prefill (streams 1–3 stayed `164–166 ms`), and a later rerun saw `547–775 ms` synchronous pauses across streams 0–2 during incoming 15K prefill, so SparkModelBench PR #205 remains on `v1.2` (`73.9`) while v1.3 investigates the stall.
 - **Vision far-image boundary:** retains the existing far-image count miss in the synthetic stress test.
 - **Tool safety:** keep real actions permissioned and require confirmation for writes, messages or transactions.
 - **Scope:** full 1M-token accuracy, full-workday reliability and four-Spark equivalence remain unverified.
-- **Separate tracks:** an optional zero-compromise uncensored/unlocked profile, gated fast attention (`>=2,048` rows), `GU`-only NVFP4 testing and a stronger speculative drafter are **not** included in v1.2.
+- **Separate tracks:** an optional zero-compromise uncensored/unlocked profile, gated fast attention (`>=2,048` rows), `GU`-only NVFP4 testing and a stronger speculative drafter are **not** included in v1.2.1.
 
 ## Manual setup
 
@@ -108,4 +108,4 @@ Follow the same prerequisites and model downloads as v1.0/v1.1:
 
 Report exact source/runtime hashes, hardware, prompt lengths, cache state and observed results when sharing changes. Omit private conversations and credentials. See [credits and licenses](CREDITS.md), [the engine notice](engine/NOTICE) and [the release notes](RELEASE_NOTES.md).
 
-Thank you to [RunPod](https://www.runpod.io) (RunPod.io) for the on-demand multi-GPU compute behind our earlier speculative drafter training, teacher capture, EXL3 calibration and polishing experiments. It helped us share this work with the local AI community. All v1.2 engineering, qualification and serving benchmarks ran entirely on two local DGX Sparks.
+Thank you to [RunPod](https://www.runpod.io) (RunPod.io) for the on-demand multi-GPU compute behind our earlier speculative drafter training, teacher capture, EXL3 calibration and polishing experiments. It helped us share this work with the local AI community. All v1.2.1 engineering, qualification and serving benchmarks ran entirely on two local DGX Sparks.

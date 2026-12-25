@@ -46,8 +46,8 @@ The release tag is `v1.2.1`. Chat clients continue to use `BeastLlama-dsv41-1214
 ## Known open limits
 
 - Single-shot ReceiptBench cold 32K `prefix_replay` measured `4,041 tok/s` (vs `5,390 tok/s` warm-session SMB cold 32K), likely cold Engram page cache after hashing 200 GB of weights prior to launch.
-- On SMB staggered C4, stream 0 hit a `558 ms` median gap during stream 1 prefill (streams 1–3 stayed `164–166 ms`), while ReceiptBench staggered C4 improved (`188.1 ms` vs `193.4 ms`).
+- On SMB staggered C4, stream 0 hit a `558 ms` median gap during stream 1 prefill (streams 1–3 stayed `164–166 ms`), and a later rerun saw `547–775 ms` synchronous pauses during incoming 15K prefill, while ReceiptBench staggered C4 improved (`188.1 ms` vs `193.4 ms`). SparkModelBench PR #205 remains on `v1.2` (`73.9`) while v1.3 investigates the stall.
 - Synthetic far-image boundary test retains the existing far-image count miss.
-- Optional Unlocked/uncensored profile remains experimental (`U5` cleared `TC-58` and hit `94` Think ON with accurate history, but `Penance v0.4` at `1.0x` added `+0.0726` NLL and weakened Think OFF boundaries; lower-strength `0.25x` testing follows separately).
+- Optional Unlocked/uncensored profile remains closed for v1.2.1: testing `Spellbreak` (MIT) + `Penance v0.4` / local `catpt` L24..39 LoRA (Apache-2.0) across `U5`, `U5c`, `U5d`, and `U6` found no variant clearing fidelity, history, `dd40`, and Tool-Eval simultaneously without compromise. Standard `v1.2.1` remains the active build.
 
 Thank you to [RunPod](https://www.runpod.io) (RunPod.io) for the on-demand multi-GPU compute behind our earlier speculative drafter training, teacher capture, EXL3 calibration and polishing experiments. That work helped us share this recipe with the local AI community. All v1.2.1 engineering, qualification and serving benchmarks ran entirely on two local DGX Sparks.

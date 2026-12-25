@@ -19,7 +19,7 @@ From the extraction directory, verify the 258 kit files using `sha256sum --stric
 
 ## Provenance and changes
 
-The [Bertholomus AI kit](https://huggingface.co/bertholomus/DeepSeek-V4.1-Flash-TensorFold-TP2-2xGB10/tree/28550e066c262cfe9acd3655866f90b2415c6765/kit) supplies the Triton, EXL3, vision and rotary assets. We applied the BeastLlama L2 overlay to the registry and four AOT entries on December 22, 2026 (unchanged in v1.1 and v1.2). Entries beginning `0af4b20c`, `1a7bd9a6` and `5781ceef` share one replacement binary. Entry `b7458c28` has the other replacement. The Wave 44 module comes from BeastLlama's CUDA work and stays required even though expert pruning is disabled.
+The [Bertholomus AI kit](https://huggingface.co/bertholomus/DeepSeek-V4.1-Flash-TensorFold-TP2-2xGB10/tree/28550e066c262cfe9acd3655866f90b2415c6765/kit) supplies the Triton, EXL3, vision and rotary assets. We applied the BeastLlama L2 overlay to the registry and four AOT entries on December 22, 2026 (unchanged in v1.1, v1.2 and v1.2.1). Entries beginning `0af4b20c`, `1a7bd9a6` and `5781ceef` share one replacement binary. Entry `b7458c28` has the other replacement. The Wave 44 module comes from BeastLlama's CUDA work and stays required even though expert pruning is disabled.
 
 The [original kit notices](../engine/licenses/kit/KIT-LICENSES.md) describe the upstream distribution. In this 1214 release we generate the 40-layer vision biases and Engram metadata from the 1214 model. See the [engine notice](../engine/NOTICE) and `engine/licenses/` for sources and terms. Preserve these notices when redistributing.
 
