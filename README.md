@@ -4,7 +4,7 @@
 
 Run a local, OpenAI-compatible chat server on **two NVIDIA DGX Sparks**. BeastLlama supports native vision, tool calls, eight simultaneous streams and a configurable context of up to 1,048,576 tokens on this pair.
 
-When a short prompt arrives behind four to seven active streams, BeastLlama can advance those replies twice while reading the prompt. A separate change fixes two sampling failures, including one at `top_k` values 57–64. [Read about the changes](RELEASE_NOTES.md).
+When a short prompt arrives behind four to seven active streams, BeastLlama can advance those replies twice while reading the prompt. A separate change fixes two sampling failures, including one at `top_k` values 57–64. In our eight-chat test, long gaps during answers fell from 305 to 69. First answers took 0.57–0.81 seconds longer. [See the full comparison](RELEASE_NOTES.md#streaming-under-load).
 
 This recipe runs **Standard**. It uses the original SuperV2 StageB EXL3 weights and native DSpark K4 speculative decoding. The target model verifies each draft. Each layer retains all 384 routed experts, and each token uses six of them plus the shared expert.
 
