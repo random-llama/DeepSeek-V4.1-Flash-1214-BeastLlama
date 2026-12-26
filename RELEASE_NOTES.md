@@ -48,6 +48,20 @@ The last command checks deterministic responses. The `--arm` names are labels in
 - **Vision.** The model identified the last of 12 alternating images when the question followed it immediately. After 4,000 intervening words it gave the wrong color, even with a fresh cache and no other clients. Put the relevant image next to your question.
 - **Cancellation and context.** Eight tests with prompts from 18,898 to 35,174 tokens passed. A short request after cancellation finished in 0.32 seconds. A successful capacity check does not guarantee accurate recall throughout a long conversation.
 
+### Short first messages
+
+Standard sometimes repeated a word, inserted markup or split the requested text. We ran the same 35 requests with no system message, a short one and a longer one. All other request settings stayed the same.
+
+| System message | Clean greedy greetings | Exact copies |
+| --- | ---: | ---: |
+| None | 0/5 | 16/20 |
+| Short, 53–54 extra tokens | 0/5 | 20/20 |
+| [Chat example](TROUBLESHOOTING.md#short-first-messages), 404–405 extra tokens | 5/5 | 20/20 |
+
+We sent `hi` with thinking off and `Reply with exactly GX10_CONNECTED.` at maximum reasoning effort. The extra ten sampled greetings per condition included visible markup in three bare and four short-system replies. All ten with the longer example read cleanly. A first attempt stopped at request 43 on a marker. The full run reproduced the first 42 replies and the marker at 43. These are small samples on two prompts. They do not establish a safe length threshold.
+
+[Another team reproduced similar behavior on the original model](https://github.com/vllm-project/vllm/issues/77408). We kept all experts and the original chat template. Check any exact output before using it for an action.
+
 ## SparkModelBench Protocol 5
 
 Standard scored **74.1** in a local rebuild of the [December 26 TP2 leaderboard](https://enntity.github.io/sparkmodelbench/?view=leaderboard&tier=tp2&model=DeepSeek-V4.1-Flash) with our run added. Leaderboard scores can change as new entries arrive. [Run card](https://github.com/beastllama/sparkmodelbench/blob/675246c1959f8daac03330563edb87cd3a50f48a/leaderboard/runs/deepseek-v41-flash-1214-beastllama-v14-p5-tp2/CARD.md) · [Reproduction steps](https://github.com/beastllama/sparkmodelbench/blob/675246c1959f8daac03330563edb87cd3a50f48a/leaderboard/runs/deepseek-v41-flash-1214-beastllama-v14-p5-tp2/RECIPE.md) · [Original results](https://github.com/beastllama/sparkmodelbench/blob/675246c1959f8daac03330563edb87cd3a50f48a/leaderboard/runs/deepseek-v41-flash-1214-beastllama-v14-p5-tp2/result.json) · [Protocol revision](https://github.com/Enntity/sparkmodelbench/tree/37fb27adbbcf37410f4f4c4a93aefc220f0ef0f3).

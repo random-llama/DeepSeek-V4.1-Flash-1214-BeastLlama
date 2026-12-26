@@ -65,6 +65,7 @@ Look for `391` in the response. If the request fails, see [common setup issues](
 
 ## Using the server
 
+- **First message.** Very short prompts can trigger repeated words or stray markup. If you see this, try the [optional chat setup](TROUBLESHOOTING.md#short-first-messages).
 - **Streaming.** Set `"stream":true`. Apps can display reasoning and answer text separately. Use the example above to request an answer with thinking off.
 - **Sampling.** With positive temperature, use `top_k` between 1 and 64, or 0 to disable the top-k filter. Values above 64 return HTTP 400 before streaming. Greedy decoding ignores this setting.
 - **Tools and images.** Keep confirmations for actions that change files or send data. In a long chat, put the relevant image next to your question.
