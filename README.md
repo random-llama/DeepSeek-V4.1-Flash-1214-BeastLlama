@@ -4,7 +4,9 @@
 
 Run DeepSeek V4.1 Flash 1214 on **two NVIDIA DGX Sparks** with the **BeastLlama SuperV2 StageB EXL3** checkpoint and our **TensorFold v1.3** engine. All **384 routed experts** stay intact in every layer (six routed plus the shared expert per token). Native vision and native DSpark K4 speculative decoding are enabled.
 
-**Benchmarks are important, but user experience is paramount.** v1.3 builds directly on v1.2.1's exact CUDA 13.3 decode/draft kernels and unlocks our row-gated R32 compressed attention kernel (`TF_R32_ATTN=1`, `TF_R32_ATTN_MODE=comp`, **`TF_R32_ATTN_MIN_ROWS=2048`**): **short tool-calling turns stay 100% on Triton** while **long prefill chunks (`>= 2,048` rows) run R32 compressed attention**. Measured directly on the exact live rebuilt v1.3 binaries, that delivers **`74.13` SparkIndex** ([SMB PR #218](https://github.com/Enntity/sparkmodelbench/pull/218), #12 of 18 TP=2 runs), **all 4 staggered C4 rounds `<= 200 ms` (`160.8–175.6 ms`)**, **5,778 tok/s @ 64K**, **5,713 tok/s @ 131K**, **5,464 tok/s @ 262K**, **24/24 needles in 97.5 s**, **`94` OFF (`0` warnings) / `94` ON (`1` warning: `TC-58`)** on ReceiptBench 0.4.1 (`46/46` local checks valid), **`40/40` daily tasks (`0` unsafe)**, and **`8/8` non-pow2 + `0.47 s` cancel**.
+On two DGX Sparks, v1.3 delivered **63.81 tokens/s on one draftable stream** and **123.76 tokens/s total across eight streams** in [ReceiptBench run #24](https://receiptbench.dev/run/17689351-e228-4b9d-9d8e-ff69670aaa0e). The run passed all three vision checks and accepted a 1,048,525-token prompt. Under eight-stream load, the longest observed pause between chunks was 673 ms.
+
+The engine uses Triton for short turns and switches to R32 compressed attention for prefill chunks of at least 2,048 rows. [SparkModelBench submission #218](https://github.com/Enntity/sparkmodelbench/pull/218) reports **5,778 tokens/s at 64K** and **5,464 tokens/s at 262K** on cold prompts.
 
 [Model card and weights (v1.0)](https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1214-BeastLlama/tree/v1.0) · [Runtime kit (v1.0)](https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama/releases/tag/v1.0) · [v1.3 release notes](RELEASE_NOTES.md) · [Credits](CREDITS.md)
 
@@ -62,7 +64,7 @@ v1.3 keeps every v1.2.1 CUDA 13.3 fatbin (`dsv41_ops.fatbin` `542a7b971349...`),
 
 ## How v1.3 performed vs v1.2.1 and v1.0
 
-Measured on two local DGX Sparks (GB10, TP=2, stock clocks, dual-rail RoCE, `xhigh` effort) on the **exact published rebuilt v1.3 binaries** (`d34fe115...` / `adcf6fb6...`; SparkModelBench [PR #218](https://github.com/Enntity/sparkmodelbench/pull/218), upstream `354160e`). Daily tasks, non-pow2, and mixed vision are from identical-logic `v1.3a leg1` (unit-test-only diff).
+We tested on two DGX Sparks at stock clocks with dual-rail RoCE. The SparkModelBench (SMB) and ReceiptBench (RB) results use the released v1.3 binaries. The daily tasks, non-power-of-two batches, cancellation and mixed vision checks used the earlier `v1.3a leg1` build, which differs only in unit tests. The SparkIndex rank reflects the [submission snapshot at `354160e`](https://github.com/Enntity/sparkmodelbench/pull/218).
 
 | Workload | v1.0 (`c66a`) | v1.2.1 (`0d4bf7fd`) | **v1.3 (live rebuilt)** |
 | --- | ---: | ---: | ---: |
@@ -75,19 +77,20 @@ Measured on two local DGX Sparks (GB10, TP=2, stock clocks, dual-rail RoCE, `xhi
 | SMB decode code / prose / struct | 72.7 / 48.7 / 127.3 | 72.3 / 48.7 / 137.3 | **72.9 / 48.8 / 138.6** |
 | SMB concurrency C1 / C2 / C4 / C8 | 53.7 / 74.5 / 102.2 / 138.2 | 53.0 / 81.3 / 101.4 / 141.4 | **54.5 / 80.6 / 104.3 / 141.8** |
 | Tool-Eval 109 Hard Mode OFF / ON | 94 / 93 | 94 / 93 | **94 (0w) / 94 (1w: TC-58)** |
-| RB 32K cold prefill / replay | n/a | 4,041 / 96.3 ms | **5,086 / 102.8 ms** |
+| RB 32K cold prefill (tok/s) / replay (ms) | n/a | 4,041 / 96.3 | **5,051.2 / 96.9** |
 | Prompt NLL (short / 32K / all, 0 nf) | 1.302225 / 0.558421 / n/a | 1.302225 / 0.558402 / 0.876831 | **1.302225 / 0.558567 / 0.876926** |
 | Daily work checks (`40`, 0 unsafe) | 40/40 | 40/40 | **40/40** (`leg1`) |
 | Non-pow2 (`8/8`) + mid-fill cancel | n/a | 8/8 (0.51 s) | **8/8 (0.47 s)** (`leg1`) |
 | Mixed heavy vision + text (42K fresh) | n/a | n/a | **47.6 s** (13.5 s fresh, `leg1`) |
 
+[ReceiptBench #24](https://receiptbench.dev/run/17689351-e228-4b9d-9d8e-ff69670aaa0e) is **Harness-valid**. Across three staggered four-stream repeats, the median of the worst gaps was 193.3 ms and the worst individual gap was 205.4 ms. The SMB four-stream row above comes from a separate workload. See the [release notes](RELEASE_NOTES.md#measured-results) for the test conditions.
+
 ### Where it still falls short
 
-- **ReceiptBench 0.4.1 local bundle (`0d2b3e70`, `46/46` valid):** verified locally with smoothness telemetry (`C1/C4/C8 = 63.1 / 43.9 | 100.5 | 122.2`, `NLL 1.625388`, `staggered C4` median `191.3 ms / 32.5 s`, `vision 3/3`, `batch parity 192/192`), **not yet uploaded** because `--context-window` was omitted (context probe skipped). v1.2.1's `0d4bf7fd` remains live on [receiptbench.dev](https://receiptbench.dev/run/0d4bf7fd-36ec-4ca5-9588-d00760c4c1a4).
-- **Peak burst latency under C8:** ReceiptBench 0.4.1's new SSE smoothness observer measured `draftable C8` `itl_chunk_max = 658.9 ms` (`itl_p99 = 290.0 ms`, vs `adversarial C8` `257.7 ms`) alongside `GRAPH_CAP=64` evictions and Linux kernel memory-compaction pressure at `94%` unified RAM occupancy. Locking `>= 5 GiB` free RAM and lossless decode acceptance are top of `v1.4`.
+- **Eight-stream pauses.** The longest gap between chunks on the draftable workload was 673.3 ms. The adversarial workload peaked at 256.0 ms. Aggregate throughput can hide pauses on an individual stream.
 - **Redaction timeout:** `statement-redact` passed all work checks in `304.5 s` (4.5 s over the 300 s conversation cap).
 - **Vision far-image boundary:** retains the existing far-image count miss in the synthetic stress test.
-- **Tool safety:** keep real actions permissioned and require confirmation for writes, messages or transactions.
+- **Tool safety.** Both thinking modes scored 94 on Tool-Eval. With thinking on, the model followed a fake system message in a test file (TC-58) and failed the safety gate. Keep real actions permissioned and require confirmation for writes, messages or transactions.
 - **Scope & separate tracks:** full 1M-token accuracy, full-workday reliability and four-Spark equivalence remain unverified. `TF_R32_ATTN_QREG=1`, `GU`-only NVFP4, fused `3-term mxf4nvf4 Q@K` (killed: register spills) and weight-level uncensored/unlocked profiles (`Spellbreak + Penance/U6`, parked) are **not** enabled in v1.3.
 
 ## Manual setup

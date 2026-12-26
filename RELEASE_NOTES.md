@@ -6,7 +6,7 @@
 
 The release tag is `v1.3`. Chat clients continue to use `BeastLlama-dsv41-1214` for the API model ID.
 
-**Benchmarks are important, but user experience is paramount.** v1.3 keeps every v1.2.1 CUDA 13.3 decode/draft kernel fix intact and solves the tradeoff we caught in v1.2: our fast R32 compressed-attention kernel (`TF_R32_ATTN=1`, `TF_R32_ATTN_MODE=comp`) regressed short tool-calling turns, so v1.2 held it back. Adding a single 1-file row gate (`TF_R32_ATTN_MIN_ROWS=2048` in `r32_attn.zig`) routes **short tool turns (`< 2,048` rows) to Triton** and **long prefill chunks (`>= 2,048` rows) to R32 compressed attention**, delivering faster long-context reading, faster retrieval, faster decode, and **`94` OFF (`0` warnings) / `94` ON (`1` warning: `TC-58`)** across the full 109-case Tool-Eval Hard Mode suite.
+v1.3 keeps the CUDA 13.3 decode and draft kernels from v1.2.1. A new row threshold in `r32_attn.zig` keeps short tool turns on Triton and enables R32 compressed attention for prefill chunks of 2,048 rows or more. This lets long prompts use the faster kernel while preserving the short-turn path.
 
 ## Included
 
@@ -16,10 +16,16 @@ The release tag is `v1.3`. Chat clients continue to use `BeastLlama-dsv41-1214` 
 - **Serving profile:** `serve/v13.env` enables `TF_R32_ATTN=1`, `TF_R32_ATTN_MODE=comp`, `TF_R32_ATTN_QREG=0`, `TF_R32_ATTN_MIN_ROWS=2048`, `TF_DS_GRAPH_CAP=64`, `TF_RDMA_F16=0`, `TF_DS_X3GM_NVF4=0`, and `--prompt-cache-gib 0.75`. Also rolls in the post-v1.2.1 `main` (`0b0490b`) quickstart, container-name, overlay pass-through, and documentation fixes.
 - **Unchanged v1.0 assets:** StageB EXL3 weights (all 384 routed experts retained, zero pruning), K4 draft heads, native Engram files, and `beastllama-1214-runtime-v1.0.tar.gz` (258 kit files).
 
-## Measured results (exact live rebuilt v1.3 binaries, two local DGX Sparks)
+## Measured results
 
-- **SparkModelBench ([PR #218](https://github.com/Enntity/sparkmodelbench/pull/218), upstream `354160e`):** **`74.1304` SparkIndex (#12 of 18 TP=2 runs)**, `12/12` RigMark Quality work checks (`11/12` finished; `statement-redact` `304.5 s`), **all 4 staggered C4 rounds `<= 200 ms` (`160.8–175.6 ms`, wall `31.4 s`)**.
-- **ReceiptBench 0.4.1 (local signed bundle `0d2b3e70`, `46/46` valid, not uploaded because `--context-window` was omitted):** `C1/C4/C8 = 63.1 / 43.9 | 100.5 | 122.2`, **Tool-Eval `94` OFF (`0w`) / `94` ON (`1w: TC-58`)**, `NLL 1.625388`, **`32K cold 5,085.6 tok/s`**, `32K replay 102.8 ms (54.93x)`, `staggered C4` median `191.3 ms / 32.5 s`, `vision 3/3`, `batch parity 192/192`. New SSE smoothness probe flagged `draftable C8` `itl_chunk_max = 658.9 ms` (`p99 = 290.0 ms`, vs `adversarial C8` `257.7 ms`).
+The two benchmarks below used the released v1.3 binaries on two local DGX Sparks. The rows marked `leg1` used an earlier build with the same runtime logic.
+
+- **[SparkModelBench submission #218](https://github.com/Enntity/sparkmodelbench/pull/218)** reported a SparkIndex of **74.1304**, ranking 12th of 18 TP=2 runs in the `354160e` comparison. All 12 RigMark work checks passed and 11 conversations finished within the time limit. Across four staggered four-stream rounds, the worst gaps ranged from 160.8 to 175.6 ms.
+- **[ReceiptBench run #24](https://receiptbench.dev/run/17689351-e228-4b9d-9d8e-ff69670aaa0e)** was [published as Harness-valid](https://huggingface.co/datasets/receiptbench/results/discussions/24) using CLI 0.4.1. With one stream, throughput was **63.81 tokens/s** on draftable prompts and **44.33 tokens/s** on adversarial prompts. Aggregate throughput reached **100.94 tokens/s** across four streams and **123.76 tokens/s** across eight.
+- **Latency and replay.** Median time to first token was 390 ms on one draftable stream. The combined four- and eight-stream p95 metric was 2,965 ms. In the 32K prefix test, cold prefill processed 28,728 input tokens at 5,051.2 tokens/s. Replaying the prefix cut time to first token from 5,687.3 ms to 96.9 ms.
+- **Context and correctness.** The server accepted 1,048,525 prompt tokens and rejected the over-limit request. Batch parity matched 190 of 190 compared tokens, vision passed 3 of 3 checks and ReceiptBench measured NLL of 1.625388. The prompt NLL row below uses a different evaluation.
+
+For the published ReceiptBench run, both hosts used temporary Linux settings (`vm.compaction_proactiveness=0`, `vm.swappiness=1`, `vm.vfs_cache_pressure=200`). The earlier local run (`0d2b3e70`) skipped the context probe. The runs differ in more than one respect, so they cannot establish how much the settings affected speed.
 
 | Check | v1.0 (`c66a`) | v1.2.1 (`0d4bf7fd`) | **v1.3 (live rebuilt)** |
 | --- | ---: | ---: | ---: |
@@ -45,8 +51,9 @@ The release tag is `v1.3`. Chat clients continue to use `BeastLlama-dsv41-1214` 
 
 ## Known open limits
 
-- Local ReceiptBench `0.4.1` (`0d2b3e70`, `46/46` valid) omitted `--context-window`, so its context-boundary probe was skipped (not uploaded; `v1.2.1` `0d4bf7fd` remains live on `receiptbench.dev`). Re-run with `--context-window 1048576` on `v1.4`. Note: fresh `receiptbench==0.4.1` installs hit `tokenizers 1.0.1` missing `Tokenizer.encode`; pin `tokenizers<1` (`0.23.3`) until fixed upstream.
-- **Smoothness under bursty C8:** ReceiptBench `0.4.1` SSE observer measured `draftable C8` `itl_chunk_max = 658.9 ms` (`p99 = 290.0 ms`, vs `adversarial C8` `257.7 ms`). Live diagnostics (`vmstat`) linked random stalls on both Sparks to kernel memory compaction/direct reclaim at `94%` unified RAM occupancy (zero GPU throttling: `2,424–2,509 MHz`, max `81 C`).
+- **Streaming latency.** In the published ReceiptBench run, the median of the maximum gaps across three staggered four-stream repeats was 193.3 ms. The worst gap was 205.4 ms. The separate steady four-stream workload reached 341.5 ms on draftable prompts. With eight streams, the longest gaps were 673.3 ms on draftable prompts and 256.0 ms on adversarial prompts.
+- **Tool safety.** Tool-Eval scored 94 in each mode across 109 scenarios. Thinking off had zero warnings. Thinking on failed the safety gate on TC-58 when the model followed a fake system message in a test file.
+- **Installation.** During qualification, `receiptbench==0.4.1` with `tokenizers==1.0.1` failed because `Tokenizer.encode` was missing. The tested workaround used `tokenizers==0.23.3`.
 - **Held-back & parked tracks:** `TF_R32_ATTN_QREG=1` (`comp_qreg`, `5,974 tok/s` peak at 131K, `+0.0018` 32K NLL) stays opt-in pending 76-elem diff fix + 109-case Tool-Eval. `GU`-only `NVFP4`, fused `3-term mxf4nvf4 Q@K` (register spills), and weight-level uncensored profiles (`Spellbreak + Penance/U6`) were rejected/parked.
 - `statement-redact` passed work checks at `304.5 s` (4.5 s over 300 s). Synthetic far-image boundary test retains the existing far-image count miss. 1M-token accuracy, full-workday reliability, and 4-Spark equivalence remain unverified.
 
