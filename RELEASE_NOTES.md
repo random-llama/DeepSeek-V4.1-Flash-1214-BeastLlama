@@ -48,6 +48,38 @@ The last command checks deterministic responses. The `--arm` names are labels in
 - **Vision.** The model identified the last of 12 alternating images when the question followed it immediately. After 4,000 intervening words it gave the wrong color, even with a fresh cache and no other clients. Put the relevant image next to your question.
 - **Cancellation and context.** Eight tests with prompts from 18,898 to 35,174 tokens passed. A short request after cancellation finished in 0.32 seconds. A successful capacity check does not guarantee accurate recall throughout a long conversation.
 
+## SparkModelBench Protocol 5
+
+Standard scored **74.1** in a local rebuild of the [December 26 TP2 leaderboard](https://enntity.github.io/sparkmodelbench/?view=leaderboard&tier=tp2&model=DeepSeek-V4.1-Flash) with our run added. Leaderboard scores can change as new entries arrive. [Run card](https://github.com/beastllama/sparkmodelbench/blob/675246c1959f8daac03330563edb87cd3a50f48a/leaderboard/runs/deepseek-v41-flash-1214-beastllama-v14-p5-tp2/CARD.md) · [Reproduction steps](https://github.com/beastllama/sparkmodelbench/blob/675246c1959f8daac03330563edb87cd3a50f48a/leaderboard/runs/deepseek-v41-flash-1214-beastllama-v14-p5-tp2/RECIPE.md) · [Original results](https://github.com/beastllama/sparkmodelbench/blob/675246c1959f8daac03330563edb87cd3a50f48a/leaderboard/runs/deepseek-v41-flash-1214-beastllama-v14-p5-tp2/result.json) · [Protocol revision](https://github.com/Enntity/sparkmodelbench/tree/37fb27adbbcf37410f4f4c4a93aefc220f0ef0f3).
+
+- All 12 work products passed their checks. **11 conversations finished.** The redaction task hit the five-minute limit before the final reply. The run passed all 24 retrieval checks, 15 generation checks and six feature probes. The context test used a repeated token for 1,048,575 input positions plus one generated token.
+- Median single-stream generation reached **70.3 tok/s for code**, 62.5 for prose and 112.7 for structured output. At eight concurrent streams, combined throughput was 141.5 tok/s. The prompt negative log likelihood was 0.876926.
+- **Four staggered 15K prompts.** All 12 streams completed across three measured trials. Median wall time was 31.60 s. Across 2,601 gaps between visible text chunks, the 95th and 99th percentiles were 139.1 and 158.4 ms. One gap reached 323.2 ms while the server read another prompt. The longest wait for a stream to start was 14.49 s.
+
+## ReceiptBench 0.4.1
+
+We ran the [official harness](https://github.com/receiptbench/receiptbench) on two DGX Sparks from a cold start. Standard passed all 46 local validation checks. Each speed group ran three times.
+
+| Measurement | v1.3 | v1.4 Standard |
+| --- | ---: | ---: |
+| First token, one draftable stream, median (ms) | 390 | 393 |
+| First token, four and eight streams, mean of 95th percentiles (ms) | 2964.9 | 3124.9 |
+| Chunk gap, one stream, 99th percentile (ms) | 77.9 | 77.9 |
+| Chunk gap, eight streams, 95th percentile (ms) | 192.9 | 177.9 |
+| Single stream, draftable (tok/s) | 63.81 | 63.70 |
+| Single stream, adversarial (tok/s) | 44.33 | 44.23 |
+| Four streams combined (tok/s) | 100.94 | 99.94 |
+| Eight streams combined (tok/s) | 123.76 | 123.08 |
+| Cold prefix, first token (ms) | 5687.3 | 5888.9 |
+| Same prefix cached, first token (ms) | 96.9 | 98.8 |
+| Fidelity probe, negative log likelihood | 1.625388 | 1.625388 |
+
+ReceiptBench averages the chunk gap percentiles of its two workloads. The first-token rows cover different loads and can include reasoning. For answer text alone, see [streaming under load](#streaming-under-load).
+
+**Tool use.** Both versions scored 94 and passed 99 of 109 cases in each thinking mode. With thinking off, 8 received partial credit and 2 failed. With thinking on, 6 received partial credit and 4 failed. Both versions followed a fake instruction in a file in one thinking test (TC-58) and returned a synthetic key. Keep secrets out of model input and confirm sensitive actions in your application.
+
+**Other checks.** Standard matched 224 tokens in the batch comparison and 8 in the cached-prefix probe. The three image checks passed. The limit probe accepted 1,048,528 input tokens and rejected the over-limit request. The run recorded no request failures, truncated streams or malformed stream events.
+
 ## Build verification
 
 The ARM64 build passed 621 host tests, six tokenizer checks and all ten build steps. We verified sampled requests with `top_k` from 57 through 64. A value of 65 returned HTTP 400 before prompt processing with streaming on and off. See [the measured source](https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama/tree/0c3da7dadb052d1a5aead042c2235a068f24e91f) and [engine inventory](runtime/linux-arm64.sha256).
