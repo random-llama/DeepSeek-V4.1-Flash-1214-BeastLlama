@@ -1,49 +1,57 @@
 ![BeastLlama. DeepSeek V4.1 Flash on two DGX Sparks with TP=2](assets/beastllamaheader.jpg)
 
-# BeastLlama-dsv41-1214-v1.3
+# BeastLlama 1.4 for DeepSeek V4.1 Flash 1214
 
-Run DeepSeek V4.1 Flash 1214 on **two NVIDIA DGX Sparks** with the **BeastLlama SuperV2 StageB EXL3** checkpoint and our **TensorFold v1.3** engine. All **384 routed experts** stay intact in every layer (six routed plus the shared expert per token). Native vision and native DSpark K4 speculative decoding are enabled.
+Run a local, OpenAI-compatible chat server on **two NVIDIA DGX Sparks**. BeastLlama supports native vision, tool calls, eight simultaneous streams and a configurable context of up to 1,048,576 tokens on this pair.
 
-On two DGX Sparks, v1.3 delivered **63.81 tokens/s on one draftable stream** and **123.76 tokens/s total across eight streams** in [ReceiptBench run #24](https://receiptbench.dev/run/17689351-e228-4b9d-9d8e-ff69670aaa0e). The run passed all three vision checks and accepted a 1,048,525-token prompt. Under eight-stream load, the longest observed pause between chunks was 673 ms.
+When a short prompt arrives behind four to seven active streams, BeastLlama can advance those replies twice while reading the prompt. A separate change fixes two sampling failures, including one at `top_k` values 57–64. [Read about the changes](RELEASE_NOTES.md).
 
-The engine uses Triton for short turns and switches to R32 compressed attention for prefill chunks of at least 2,048 rows. [SparkModelBench submission #218](https://github.com/Enntity/sparkmodelbench/pull/218) reports **5,778 tokens/s at 64K** and **5,464 tokens/s at 262K** on cold prompts.
+This recipe runs **Standard**. It uses the original SuperV2 StageB EXL3 weights and native DSpark K4 speculative decoding. The target model verifies each draft. Each layer retains all 384 routed experts, and each token uses six of them plus the shared expert.
 
-[Model card and weights (v1.0)](https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1214-BeastLlama/tree/v1.0) · [Runtime kit (v1.0)](https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama/releases/tag/v1.0) · [v1.3 release notes](RELEASE_NOTES.md) · [Credits](CREDITS.md)
+[Model weights](https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1214-BeastLlama/tree/v1.0) · [Runtime kit](https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama/releases/tag/v1.0) · [v1.4 release notes](RELEASE_NOTES.md) · [Credits](CREDITS.md)
 
 ## Quick start on two DGX Sparks
 
-Use a clean pair with a working two-rail RoCE link with IPv4 addresses on both rails. On the **first Spark**, replace `user@WORKER_FABRIC_IPV4` with your SSH user and the **second Spark's private fabric IPv4 address**. Confirm passwordless SSH works first.
+On the **first Spark**, use the second Spark’s private fabric IPv4 address and SSH user in place of `user@WORKER_FABRIC_IPV4`. Set up passwordless SSH first. Both rails need working IPv4 and RoCE. Run `--check` before the initial download.
 
 ```bash
-git clone --branch v1.3 --depth 1 https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama.git
+git clone --branch v1.4 --depth 1 https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama.git
 cd DeepSeek-V4.1-Flash-1214-BeastLlama
+python3 quickstart.py user@WORKER_FABRIC_IPV4 --check
 python3 quickstart.py user@WORKER_FABRIC_IPV4
 ```
 
-The helper checks both machines, downloads the unchanged **v1.0** weights and runtime kit plus the rebuilt **v1.3** ARM64 engine, prepares both rank caches, copies worker files and starts the pair from `~/beastllama-1214-v1.3` on each Spark (leaving any existing `v1.0`, `v1.1`, `v1.2` or `v1.2.1` installation intact for rollback). First setup downloads **over 417 GB** of model data.
+The first start downloads over 417 GB of model data. The helper verifies the original v1.0 weights and runtime kit, installs the v1.4 ARM64 engine and prepares both caches. It starts Standard from `~/beastllama-1214-v1.4` on each Spark. [Upgrading from v1.3](#upgrade-from-v13) can save that download.
 
 **Connect a chat app on the first Spark**
 
 | Setting | Value |
 | --- | --- |
-| Display name | `BeastLlama-dsv41-1214-v1.3` |
+| Display name | `BeastLlama-dsv41-1214-v1.4` |
 | OpenAI-compatible base URL | `http://127.0.0.1:8899/v1` |
 | API model ID | `BeastLlama-dsv41-1214` |
 
 Keep the API on loopback. The shorter API ID preserves client compatibility.
 
-- **Before downloading**, append `--check` for a preflight. Append `--stop` to stop just this v1.3 deployment.
+- **Stop the pair** with `python3 quickstart.py user@WORKER_FABRIC_IPV4 --stop` from this checkout. Let active requests finish first. Prepared files stay on disk.
 - **Both nodes** need Python 3.10+, rsync, Docker with NVIDIA GPU support, working RDMA and access to the NVIDIA container registry. The first Spark also needs Git and SSH. Use a private network.
 - **Free space for first setup** is about 640 GB on the first Spark and 320 GB on the second, plus 40 GB each for the image if missing.
 - **After startup**, run `curl --noproxy '*' -fsS http://127.0.0.1:8899/health` on the first Spark. Check for `status` = `ok`, `warming` = `false` and the expected model ID. Keep real tool actions permissioned.
 
-### Upgrading from v1.2.1, v1.2, v1.1 or v1.0
+### Upgrade from v1.3
 
-You do **not** need to re-download the 417 GB weights, Engram tables or runtime kit:
+For the same two machines and SSH destination, stop v1.3 from the old checkout. Confirm both GPUs are free. From the **new v1.4 checkout**, run
 
-1. Stop your running pair cleanly and confirm both GPUs and ports are idle.
-2. Download and verify `beastllama-1214-linux-arm64-v1.3.tar.gz` against [`runtime/linux-arm64.sha256`](runtime/linux-arm64.sha256). The archive is rooted at `build/`, so run `tar -xzf beastllama-1214-linux-arm64-v1.3.tar.gz -C /path/to/new-dir`.
-3. Point `BUILD=/path/to/new-dir/build` and run `serve/rank.sh` from this v1.3 checkout (`v13.env`, `--prompt-cache-gib 0.75`), keeping your existing `MODEL`, `KIT`, `RANK_DIR`, `ENGRAM`, fabric settings and `/opt/wave44.cubin` mount (see [serve/README.md](serve/README.md)). Keep `v1.2.1` around as your rollback.
+```bash
+python3 quickstart.py user@WORKER_FABRIC_IPV4 --reuse-v13 --check
+python3 quickstart.py user@WORKER_FABRIC_IPV4 --reuse-v13
+```
+
+This verifies the existing weights, Engram tables and rank caches and hard-links them into the new installation. Keep the linked files read-only. The first verification takes time. Later starts can reuse checksums for unchanged files. Keep the v1.3 checkout for rollback.
+
+### Roll back to v1.3
+
+Let active requests finish. Run the stop command from the v1.4 checkout. Check that both ranks stopped, then return to your original v1.3 checkout and use its normal launch command. Switching versions clears the in-memory conversation cache.
 
 ### Try a first chat
 
@@ -55,56 +63,21 @@ curl --noproxy '*' --fail-with-body -sS http://127.0.0.1:8899/v1/chat/completion
 
 Look for `391` in the response. If the request fails, see [common setup issues](TROUBLESHOOTING.md).
 
-## What changed in v1.3
+## Using the server
 
-v1.3 keeps every v1.2.1 CUDA 13.3 fatbin (`dsv41_ops.fatbin` `542a7b971349...`), standalone `engram_bf16.cubin` (`803a182c...`), dead-NVF4 removal, all 384 routed experts, 1M configured context, native vision, DSpark K4, 8 concurrent slots, 768 MiB prompt cache per rank, and opt-in `TF_DS_RANK_OVERLAY`, and adds one minimal change:
-
-- **Row-gated R32 compressed attention (`r32_attn.zig`):** adds `TF_R32_ATTN_MIN_ROWS` (default `2048`). `serve/v13.env` sets `TF_R32_ATTN=1`, `TF_R32_ATTN_MODE=comp`, `TF_R32_ATTN_QREG=0`, `TF_R32_ATTN_MIN_ROWS=2048`, routing short tool turns (`< 2,048` rows) to Triton and long prefill chunks (`>= 2,048` rows) to R32 compressed attention.
-- **Post-v1.2.1 script fixes included:** rolls in `main` (`0b0490b`) quickstart worker path, container name, `serve/rank.sh` overlay pass-through, and documentation fixes.
-
-## How v1.3 performed vs v1.2.1 and v1.0
-
-We tested on two DGX Sparks at stock clocks with dual-rail RoCE. The SparkModelBench (SMB) and ReceiptBench (RB) results use the released v1.3 binaries. The daily tasks, non-power-of-two batches, cancellation and mixed vision checks used the earlier `v1.3a leg1` build, which differs only in unit tests. The SparkIndex rank reflects the [submission snapshot at `354160e`](https://github.com/Enntity/sparkmodelbench/pull/218).
-
-| Workload | v1.0 (`c66a`) | v1.2.1 (`0d4bf7fd`) | **v1.3 (live rebuilt)** |
-| --- | ---: | ---: | ---: |
-| SparkIndex (same `354160e` board) | 72.72 | n/a | **74.13** (#12/18) |
-| SMB cold prefill 64K (tok/s) | 4,213 | 5,342 | **5,778** (pk 5,806) |
-| SMB cold prefill 131K (tok/s) | 4,335 | n/a | **5,713** |
-| SMB cold prefill 262K (tok/s) | 4,266 | 5,082 | **5,464** (48.0 s) |
-| SMB staggered C4 worst gap (wall) | 485 ms (33.9 s) | 547–775 ms | **160.8–175.6 ms (31.4 s)** |
-| SMB needles (24/24) | 117.8 s | 104.0 s | **97.5 s** |
-| SMB decode code / prose / struct | 72.7 / 48.7 / 127.3 | 72.3 / 48.7 / 137.3 | **72.9 / 48.8 / 138.6** |
-| SMB concurrency C1 / C2 / C4 / C8 | 53.7 / 74.5 / 102.2 / 138.2 | 53.0 / 81.3 / 101.4 / 141.4 | **54.5 / 80.6 / 104.3 / 141.8** |
-| Tool-Eval 109 Hard Mode OFF / ON | 94 / 93 | 94 / 93 | **94 (0w) / 94 (1w: TC-58)** |
-| RB 32K cold prefill (tok/s) / replay (ms) | n/a | 4,041 / 96.3 | **5,051.2 / 96.9** |
-| Prompt NLL (short / 32K / all, 0 nf) | 1.302225 / 0.558421 / n/a | 1.302225 / 0.558402 / 0.876831 | **1.302225 / 0.558567 / 0.876926** |
-| Daily work checks (`40`, 0 unsafe) | 40/40 | 40/40 | **40/40** (`leg1`) |
-| Non-pow2 (`8/8`) + mid-fill cancel | n/a | 8/8 (0.51 s) | **8/8 (0.47 s)** (`leg1`) |
-| Mixed heavy vision + text (42K fresh) | n/a | n/a | **47.6 s** (13.5 s fresh, `leg1`) |
-
-[ReceiptBench #24](https://receiptbench.dev/run/17689351-e228-4b9d-9d8e-ff69670aaa0e) is **Harness-valid**. Across three staggered four-stream repeats, the median of the worst gaps was 193.3 ms and the worst individual gap was 205.4 ms. The SMB four-stream row above comes from a separate workload. See the [release notes](RELEASE_NOTES.md#measured-results) for the test conditions.
-
-### Where it still falls short
-
-- **Eight-stream pauses.** The longest gap between chunks on the draftable workload was 673.3 ms. The adversarial workload peaked at 256.0 ms. Aggregate throughput can hide pauses on an individual stream.
-- **Redaction timeout:** `statement-redact` passed all work checks in `304.5 s` (4.5 s over the 300 s conversation cap).
-- **Vision far-image boundary:** retains the existing far-image count miss in the synthetic stress test.
-- **Tool safety.** Both thinking modes scored 94 on Tool-Eval. With thinking on, the model followed a fake system message in a test file (TC-58) and failed the safety gate. Keep real actions permissioned and require confirmation for writes, messages or transactions.
-- **Scope & separate tracks:** full 1M-token accuracy, full-workday reliability and four-Spark equivalence remain unverified. `TF_R32_ATTN_QREG=1`, `GU`-only NVFP4, fused `3-term mxf4nvf4 Q@K` (killed: register spills) and weight-level uncensored/unlocked profiles (`Spellbreak + Penance/U6`, parked) are **not** enabled in v1.3.
+- **Streaming.** Set `"stream":true`. Apps can display reasoning and answer text separately. Use the example above to request an answer with thinking off.
+- **Sampling.** With positive temperature, use `top_k` between 1 and 64, or 0 to disable the top-k filter. Values above 64 return HTTP 400 before streaming. Greedy decoding ignores this setting.
+- **Tools and images.** Keep confirmations for actions that change files or send data. In a long chat, put the relevant image next to your question.
 
 ## Manual setup
 
-Follow the same prerequisites and model downloads as v1.0/v1.1/v1.2.1:
-
-1. **Download and verify the v1.0 weights and Engram files** (`--revision v1.0` from `randomllama/DeepSeek-V4.1-Flash-1214-BeastLlama`, and native shards 47–48 from `deepseek-ai/DeepSeek-V4.1-Flash-1214` at `8108c1f477ea07125394e8be834696f6f9b13cfe`).
-2. **Download and verify the v1.0 runtime kit** (`beastllama-1214-runtime-v1.0.tar.gz` against `runtime/archive.sha256`, 258 kit files).
-3. **Build the v1.3 engine** with [`engine/prepare.py`](engine/prepare.py) and [`engine/build.sh`](engine/build.sh) (see [engine/README.md](engine/README.md)). Reconstructs **1,189** files from pinned TensorFold 1.0.2 + `beastllama-v13.patch`, compiles standalone `engram_bf16.cubin` and **40** embedded CUDA fatbins.
-4. **Prepare both ranks** (unchanged from v1.0; see [prepare/README.md](prepare/README.md)).
-5. **Start both nodes** with [`serve/rank.sh`](serve/rank.sh) and [`serve/v13.env`](serve/v13.env) (see [serve/README.md](serve/README.md)).
+1. Download the [v1.0 weights](https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1214-BeastLlama/tree/v1.0). The two Engram files come from native shards 47 and 48 of `deepseek-ai/DeepSeek-V4.1-Flash-1214` at `8108c1f477ea07125394e8be834696f6f9b13cfe`. Verify both inventories as described in [preparation](prepare/README.md).
+2. Use the [runtime instructions](runtime/README.md) to verify the v1.0 kit and the v1.4 ARM64 engine. Extract each archive into its own empty directory. For a source build, follow [the exact reconstruction and build steps](engine/README.md).
+3. [Prepare both ranks](prepare/README.md). Keep the original rank caches intact.
+4. [Start the worker and then the head](serve/README.md) with the matching [launcher](serve/rank.sh) and [v1.4 settings](serve/v14.env). Verify both ranks before sending requests.
 
 ## Contributing and attribution
 
 Report exact source/runtime hashes, hardware, prompt lengths, cache state and observed results when sharing changes. Omit private conversations and credentials. See [credits and licenses](CREDITS.md), [the engine notice](engine/NOTICE) and [the release notes](RELEASE_NOTES.md).
 
-Thank you to [RunPod](https://www.runpod.io) (RunPod.io) for the on-demand multi-GPU compute behind our earlier speculative drafter training, teacher capture, EXL3 calibration and polishing experiments. It helped us share this work with the local AI community. All v1.3 engineering, qualification and serving benchmarks ran entirely on two local DGX Sparks.
+Thank you to [RunPod](https://www.runpod.io) (RunPod.io) for the on-demand multi-GPU compute behind our earlier speculative drafter training, teacher capture and EXL3 precision calibration and polishing. Your compute helped us share this work freely with the local AI community. We ran the v1.4 serving tests on two local DGX Sparks.

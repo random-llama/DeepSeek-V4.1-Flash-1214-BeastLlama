@@ -1,6 +1,6 @@
 # Credits and licenses
 
-Robert Hattala at Random Llama Software, LLC developed BeastLlama's SuperV2 StageB checkpoint, integrated the two-Spark runtime (v1.0 `c66a`, v1.1 `c81b`, v1.2 `r0e1`, v1.2.1 and v1.3) and ran the experiments. This release builds on a community effort. Thank you to everyone who published code, measurements and problem reports that made it possible.
+Robert Hattala at Random Llama Software, LLC developed BeastLlama's SuperV2 StageB checkpoint, integrated the two-Spark runtime (v1.0 `c66a`, v1.1 `c81b`, v1.2 `r0e1`, v1.2.1, v1.3 and v1.4) and ran the experiments. This release builds on a community effort. Thank you to everyone who published code, measurements and problem reports that made it possible.
 
 ## What is in the release
 
@@ -48,9 +48,9 @@ The separate drafter research used data from codeparrot/codeparrot-clean, glaive
 
 ## Measurement and compute
 
-Alex Ellis and OpenFaaS Ltd created [RigMark](https://github.com/alexellis/rigmark) and [RigMark Quality](https://github.com/alexellis/rigmark-quality). Both projects use the MIT license. Thanks to Jason McCartney (data-angel) and Enntity Labs for [SparkModelBench](https://github.com/Enntity/sparkmodelbench), SparkIndex, and the staggered, fidelity, retrieval and concurrency tests. The [benchmark wrapper](https://github.com/Enntity/sparkmodelbench/blob/13805ee71e384d45d202e584f51c7bc9cb9d4488/NOTICE) uses AGPL-3.0-only. The staggered four-chat workload derives from Enntity's SparkGLM (`b83e250`). The separate raw Tool-Eval work uses the [MIT-licensed SeraphimSerapis tool benchmark](https://github.com/SeraphimSerapis/tool-eval-bench). The [submitted run](https://github.com/Enntity/sparkmodelbench/blob/13805ee71e384d45d202e584f51c7bc9cb9d4488/leaderboard/runs/deepseek-v41-flash-1214-beastllama-c66a-tp2/CARD.md) identifies the upstream tasks and the exact runner. Benchmark projects remain separate under their own licenses.
+Alex Ellis and OpenFaaS Ltd created [RigMark](https://github.com/alexellis/rigmark) and [RigMark Quality](https://github.com/alexellis/rigmark-quality). Both projects use the MIT license. Thanks to Jason McCartney (data-angel) and Enntity Labs for [SparkModelBench](https://github.com/Enntity/sparkmodelbench), SparkIndex, and the staggered, fidelity, retrieval and concurrency tests. The [benchmark wrapper](https://github.com/Enntity/sparkmodelbench/blob/37fb27adbbcf37410f4f4c4a93aefc220f0ef0f3/NOTICE) uses AGPL-3.0-only. The staggered four-chat workload derives from Enntity's SparkGLM (`b83e250`). The separate raw Tool-Eval work uses the [MIT-licensed SeraphimSerapis tool benchmark](https://github.com/SeraphimSerapis/tool-eval-bench). The [earlier c66a run](https://github.com/Enntity/sparkmodelbench/blob/13805ee71e384d45d202e584f51c7bc9cb9d4488/leaderboard/runs/deepseek-v41-flash-1214-beastllama-c66a-tp2/CARD.md) identifies the upstream tasks and the exact runner. Thanks to the [ReceiptBench contributors](https://github.com/receiptbench/receiptbench) for the [Apache-2.0](https://github.com/receiptbench/receiptbench/blob/main/LICENSE) validation and reporting tools. Each benchmark remains under its own license.
 
-Thank you to [RunPod](https://www.runpod.io) (RunPod.io) for the on-demand multi-GPU compute behind our earlier speculative drafter training, teacher capture, EXL3 calibration and polishing experiments. That work helped us share the recipe with the local AI community. The benchmark ran entirely on two local DGX Sparks.
+Thank you to [RunPod](https://www.runpod.io) (RunPod.io) for the on-demand multi-GPU compute behind our earlier speculative drafter training, teacher capture, EXL3 precision calibration and polishing experiments. That work helped us share the recipe with the local AI community. We ran the serving benchmarks on two local DGX Sparks.
 
 ## Redistribution
 

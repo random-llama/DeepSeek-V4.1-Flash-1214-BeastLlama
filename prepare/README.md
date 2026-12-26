@@ -1,6 +1,6 @@
 # Prepare the BeastLlama 1214 weights for two DGX Sparks
 
-Use the [v1 SuperV2 StageB checkpoint](https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1214-BeastLlama) with the c66a (v1.0), c81b (v1.1), r0e1 (v1.2), v1.2.1 or v1.3 engine. The weights, K4 draft heads, rank packs and kit sidecars are unchanged across v1.0 through v1.3. The packer reads the 41 model shards and writes one `TFDSRK01` cache for each tensor-parallel rank. The vision bias file and two Engram JSON files go into the runtime kit. The two K4 draft heads stay in `p16/`.
+Use the [v1 SuperV2 StageB checkpoint](https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1214-BeastLlama) with the c66a (v1.0), c81b (v1.1), r0e1 (v1.2), v1.2.1, v1.3 or v1.4 engine. The base weights, K4 draft heads, rank packs and kit sidecars are unchanged across v1.0 through v1.4. The packer reads the 41 model shards and writes one `TFDSRK01` cache for each tensor-parallel rank. The vision bias file and two Engram JSON files go into the runtime kit. The two K4 draft heads stay in `p16/`.
 
 ## Before running
 
@@ -65,7 +65,7 @@ The script extracts the 40 target layers' 384-element FP32 vision routing biases
 
 Robert Hattala, Random Llama Software, LLC. The Apache-2.0 preparation scripts implement the [TensorFold](https://github.com/bertholomus/TensorFold/tree/fbbc97132cd004237d9887b8d3185896efaedc5c) rank layout and use the [ExLlamaV3](https://github.com/turboderp-org/exllamav3) EXL3 format. The JSON data derives from [DeepSeek 1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214). Its MIT license follows.
 
-Thank you to [RunPod](https://www.runpod.io) (RunPod.io) for the on-demand multi-GPU compute behind our earlier speculative drafter training, teacher capture and EXL3 calibration and polishing. That support helped us share this work with the local AI community. The selected StageB weights precede the experimental polishing step.
+Thank you to [RunPod](https://www.runpod.io) (RunPod.io) for the on-demand multi-GPU compute behind our earlier speculative drafter training, teacher capture and EXL3 precision calibration and polishing. That support helped us share this work with the local AI community. The selected StageB weights precede the experimental polishing step.
 
 MIT License
 
