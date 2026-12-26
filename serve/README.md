@@ -1,4 +1,6 @@
-# Serve v1.3 on two DGX Sparks
+# Serve v1.4 on two DGX Sparks
+
+For automatic setup and profile switching, use the [quick start](../README.md). This page covers manual deployment.
 
 Run [rank.sh](rank.sh) from the recipe root on each node. Rank 1 is the worker. Rank 0 serves an unauthenticated API on **127.0.0.1:8899**. Keep the fabric private to the two ranks.
 
@@ -40,15 +42,19 @@ bash serve/rank.sh "$RANK" --check
 | Worker | `bash serve/rank.sh 1` |
 | Head | `bash serve/rank.sh 0` |
 
-Wait for `V12_X3GM_GU128_2P kernels loaded`, `W12_X3GM_W1 kernels loaded`, `W10_DENSE_SEQUENCE rank=N cutoff=4096 fp8=true lt=false`, `V12_ENGRAM_PREFETCH_FULL init=1` (on rank 0) and `BEAST_16_HEAD_K3 loaded rank=N k2=8 bytes=165478400` on each rank (the historical K3 label also covers K4). You should also see `V11_STRICT_GRID rank=N` and `V11_DIRECT_X rank=N` on both ranks, plus `V11_VISION_BOUNDARY` and `V11_ADAPTIVE_DRAFT` on the head. On the head look for `Pillow ... decodes the formats other than PNG`. Confirm health before use:
+Wait for `V12_X3GM_GU128_2P kernels loaded`, `W12_X3GM_W1 kernels loaded`, `W10_DENSE_SEQUENCE rank=N cutoff=4096 fp8=true lt=false`, `V12_ENGRAM_PREFETCH_FULL init=1` (on rank 0) and `BEAST_16_HEAD_K3 loaded rank=N k2=8 bytes=165478400` on each rank (the historical K3 label also covers K4). You should also see `V11_STRICT_GRID rank=N` and `V11_DIRECT_X rank=N` on both ranks, plus `V11_VISION_BOUNDARY` and `V11_ADAPTIVE_DRAFT` on the head. On the head look for `Pillow ... decodes the formats other than PNG`. The head must print `V14_FAIR_SHORT_C8 mode=2`. The worker prints a JSON load receipt with `rank` 1, `pool` 1050624 and `drafts` true. The worker follows the head's scheduling decisions and has no scheduler banner. Check the API before sending traffic.
 
 ```bash
 curl --noproxy '*' -fsS "http://127.0.0.1:${BEAST_PORT:-8899}/health"
 curl --noproxy '*' -fsS "http://127.0.0.1:${BEAST_PORT:-8899}/v1/models"
 ```
 
-Stop the head first, then the worker. If one fails, stop the other before retrying.
+Drain active requests. Stop the head first, then the worker. If one fails, stop the other before retrying.
 
-The [v1.3 profile](v13.env) enables the verified prefill and reliability stack (one-pass `W1` MoE with `PANEL_ROWS=16384`, 2-pass FP8 `BM=128` gate/up, batched `wo_a`, `R32_DENSE=1` / `R32_CUT=1`, sharded QKV with async RoCE overlap, full-layer Engram prefetch with BF16 exchange, owned-row cold Engram, early gather fence, and row-gated R32 compressed attention `TF_R32_ATTN=1` / `TF_R32_ATTN_MODE=comp` / `TF_R32_ATTN_QREG=0` / `TF_R32_ATTN_MIN_ROWS=2048` so short tool turns stay on Triton), strict target verification, all 384 routed experts (six routed plus shared per token), zero pruning, 768 MiB prompt cache per rank (`--prompt-cache-gib 0.75`), IGDREM off and DFPMI off. Optional `TF_DS_RANK_OVERLAY=/path/to/rank.ovl` applies a read-only `TFDSRK01` delta overlay over sealed base rank caches (`0` cost when unset).
+The [v1.4 profile](v14.env) retains the 768 MiB prompt cache per rank, 1,048,576-token context, eight streams and all 384 routed experts. Each token uses six routed experts and the shared expert. Verification stays strict. Short prefill chunks stay on Triton and R32 compressed attention starts at 2,048 rows. Engram exchange uses BF16.
+
+Both ranks use `TF_DS_V14_FAIR_SHORT_C8=2`. During eligible short text prompts arriving behind four to seven active responses, the head can let those responses advance after layers 15 and 27. Image prompts and cache restores bypass that path.
+
+Standard starts without `TF_DS_RANK_OVERLAY`. For a paired overlay deployment, verify each rank file and its base digest before launch, mount it read-only, and set `TF_DS_RANK_OVERLAY` inside that container to its own file. Require a matching `BEAST_RANK_OVERLAY` load receipt on each rank. An unmatched pair must stay offline.
 
 Thank you to [RunPod](https://www.runpod.io) (RunPod.io) for the on-demand multi-GPU compute behind our earlier speculative drafter training, teacher capture and EXL3 calibration and polishing. That work helped us share this recipe freely with the local AI community. The measured serving runs used two local Sparks.

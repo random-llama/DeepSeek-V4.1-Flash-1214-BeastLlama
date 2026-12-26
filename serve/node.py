@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Random Llama Software, LLC
-"""Manage one local v1.3 rank. Run from the prepared deployment directory."""
+"""Manage one local v1.4 rank. Run from the prepared deployment directory."""
 
 import argparse
 import hashlib
@@ -18,9 +18,10 @@ IMAGE = "nvcr.io/nvidia/pytorch@sha256:7531d90bcbe0e43e1f7363029c7e145ce90eebeb4
 ROOT = Path.cwd().resolve()
 IB = Path("/sys/class/infiniband")
 THERMAL = Path("/run/dspark-thermal-guard/state")
-SERVICE = "beastllama-1214-v1.3"
+SERVICE = "beastllama-1214-v1.4"
 API_PORT = 8899
 TP_PORT = 29620
+OVERLAY_PATH = "/app/unlocked.ovl"
 
 
 def run(*args, logs=False, timeout=120):
@@ -90,7 +91,7 @@ def guard():
         raise RuntimeError("Another GPU workload is active. Free this Spark before starting.")
     for line in run("ss", "-Hlnt").splitlines():
         port = line.split()[3].rsplit(":", 1)[-1]
-        if port in {"8000", "8888", "8897", str(API_PORT), str(TP_PORT)}:
+        if port in {"8000", "8888", "8897", "8898", str(API_PORT), str(TP_PORT)}:
             raise RuntimeError(f"TCP port {port} is busy. Check existing inference services.")
     active = run("docker", "ps", "--quiet", "--no-trunc").splitlines()
     if active:
@@ -98,7 +99,7 @@ def guard():
                        "{{json .HostConfig.DeviceRequests}}", *active)
         for line in requests.splitlines():
             for request in json.loads(line) or []:
-                if request["Driver"] == "nvidia" or any("gpu" in caps for caps in request["Capabilities"]):
+                if request["Driver"] == "nvidia" or any("gpu" in caps for caps in request["Capabilities"] or []):
                     raise RuntimeError("Another container has requested GPU access. Check docker ps.")
 
 
@@ -127,7 +128,18 @@ def owned(name, tags):
     return data
 
 
-def invoke(rank, master, name, tags, network, check):
+def overlay_file(overlay):
+    digest, entries, size = overlay
+    if not re.fullmatch("[0-9a-f]{64}", digest) or not all(
+            re.fullmatch("[1-9][0-9]*", value) for value in (entries, size)):
+        raise ValueError("Invalid Unlocked rank specification.")
+    path = ROOT / "unlocked" / (digest + ".ovl")
+    if not path.is_file() or path.is_symlink() or path.resolve() != path:
+        raise ValueError("Missing or linked Unlocked rank file.")
+    return path
+
+
+def invoke(rank, master, name, tags, network, check, overlay=None):
     interface, devices, gid = network
     args = ["docker", "run", "--pull=never", "--workdir", "/app", "--entrypoint", "/bin/bash"]
     if check:
@@ -140,6 +152,8 @@ def invoke(rank, master, name, tags, network, check):
             args += ["--label", f"{key}={value}"]
     mounts = {p: f"/app/{p}" for p in ("serve", "model", "ranks", "engram", "runtime/kit", "build/release")}
     mounts["runtime/kit/wave44.cubin"] = "/opt/wave44.cubin"
+    if overlay:
+        mounts[str(overlay_file(overlay).relative_to(ROOT))] = OVERLAY_PATH
     for src, dest in mounts.items():
         args += ["--mount", f"type=bind,src={ROOT / src},dst={dest},readonly"]
     env = {"MODEL": "/app/model", "RANK_DIR": "/app/ranks", "ENGRAM": "/app/engram",
@@ -147,6 +161,8 @@ def invoke(rank, master, name, tags, network, check):
            "TF_TP_MASTER": master, "TF_TP_PORT": TP_PORT, "TF_RDMA_DEVICES": devices,
            "NCCL_SOCKET_IFNAME": interface, "TF_RDMA_GID_INDEX": gid,
            "NCCL_IB_GID_INDEX": gid, "NCCL_IB_HCA": devices}
+    if overlay:
+        env["TF_DS_RANK_OVERLAY"] = OVERLAY_PATH
     for key, value in env.items():
         args += ["-e", f"{key}={value}"]
     args += [IMAGE, "serve/rank.sh", str(rank)]
@@ -186,7 +202,70 @@ def rollback_summary(rank, data):
           file=sys.stderr, flush=True)
 
 
-def ready(rank, data):
+def verify_profile(rank, data, lines, overlay, *, poll=False):
+    markers = [line for line in lines if "BEAST_RANK_OVERLAY" in line]
+    paths = [v for v in data["Config"]["Env"] if v.startswith("TF_DS_RANK_OVERLAY=")]
+    mounts = [m for m in data["Mounts"] if m["Destination"] == OVERLAY_PATH]
+    if not overlay:
+        if markers or paths or mounts:
+            raise RuntimeError(f"Unexpected overlay on Standard rank {rank}.")
+        digest = "standard"
+    else:
+        digest, entries, size = overlay
+        expected = f"BEAST_RANK_OVERLAY rank={rank} entries={entries} bytes={size}"
+        if markers != [expected] or paths != [f"TF_DS_RANK_OVERLAY={OVERLAY_PATH}"]:
+            raise RuntimeError(f"Unlocked load receipt mismatch on rank {rank}.")
+        if (len(mounts) != 1 or mounts[0]["Type"] != "bind" or mounts[0]["RW"] is not False
+                or mounts[0]["Source"] != str(overlay_file(overlay))):
+            raise RuntimeError(f"Unlocked mount mismatch on rank {rank}.")
+    if poll:
+        return
+    # Verify the actual rank process and mounted bytes. Never emit other process settings.
+    check = """import hashlib,sys
+path = sys.argv[1]
+with open('/proc/1/environ', 'rb') as f:
+    env = f.read().split(b'\\0')
+mode = b'TF_DS_V14_FAIR_SHORT_C8='
+if [s for s in env if s.startswith(mode)] != [mode + b'2']:
+    sys.exit('Unexpected v1.4 scheduler setting')
+key = b'TF_DS_RANK_OVERLAY='
+if [s for s in env if s.startswith(key)] != ([key + path.encode()] if path else []):
+    sys.exit('Unexpected rank overlay path')
+if path:
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for block in iter(lambda: f.read(8 << 20), b''):
+            h.update(block)
+    print(h.hexdigest())
+else:
+    print('standard')
+"""
+    result = run("docker", "exec", data["Id"], "python3", "-IB", "-c", check, OVERLAY_PATH if overlay else "")
+    if result != digest:
+        raise RuntimeError(f"In-container profile checksum mismatch on rank {rank}.")
+
+
+def worker_loaded(lines):
+    # lanes_main.zig flushes this receipt before the follower loop. Only rank 0 initializes Lanes.
+    receipts = [line for line in lines if line.lstrip().startswith("{") and '"loaded_s"' in line]
+    if not receipts or not receipts[-1].rstrip().endswith("}"):
+        return False
+    if len(receipts) != 1:
+        raise RuntimeError("Duplicate worker load receipt.")
+    try:
+        record = json.loads(receipts[0])
+    except ValueError:
+        raise RuntimeError("Invalid worker load receipt.") from None
+    seconds = record.get("loaded_s")
+    if (type(record.get("rank")) is not int or record["rank"] != 1
+            or type(seconds) not in (int, float) or not 0 < seconds < float("inf")
+            or type(record.get("pool")) is not int or record["pool"] != 1050624
+            or record.get("drafts") is not True):
+        raise RuntimeError("Unexpected rank, load time, pool or draft settings in worker load receipt.")
+    return True
+
+
+def ready(rank, data, overlay=None, *, poll=False):
     if data["State"]["Status"] != "running":
         raise RuntimeError(f"Rank {rank} is not running.")
     logs = run("docker", "logs", "--since", data["State"]["StartedAt"], data["Id"], logs=True)
@@ -198,6 +277,16 @@ def ready(rank, data):
         if "W10_DENSE_SEQUENCE rank=" in logs:
             raise RuntimeError(f"Rank {rank} loaded a different dense prefill profile.")
         return False
+    if rank == 1:
+        if not worker_loaded(lines):
+            return False
+    else:
+        scheduler = [line for line in lines if line.startswith("V14_FAIR_SHORT_C8 mode=")]
+        if not scheduler:
+            return False
+        if scheduler != ["V14_FAIR_SHORT_C8 mode=2"]:
+            raise RuntimeError("Head loaded a different v1.4 scheduling profile.")
+    verify_profile(rank, data, lines, overlay, poll=poll)
     if rank == 1:
         return True
     # Do not follow redirects or honor HTTP proxy settings for the loopback-only head.
@@ -220,14 +309,17 @@ def ready(rank, data):
 
 
 def main():
-    cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("action", choices=("probe", "check", "start", "health", "stop"))
+    cli = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    cli.add_argument("action", choices=("probe", "check", "start", "poll", "health", "stop"))
     cli.add_argument("rank", type=int, choices=(0, 1))
     cli.add_argument("master", type=ipaddress.IPv4Address)
+    cli.add_argument("--overlay", nargs=3, metavar=("SHA256", "ENTRIES", "PAYLOAD_BYTES"))
     args = cli.parse_args()
     rank, master = args.rank, str(args.master)
     name = f"{SERVICE}-rank{rank}"
     tags = labels(rank, master)
+    if args.action in ("check", "start", "poll", "health"):
+        tags["io.beastllama.overlay"] = args.overlay[0] if args.overlay else "standard"
     data = owned(name, tags)
     if args.action == "stop":
         if data:
@@ -237,13 +329,14 @@ def main():
                 run("docker", "stop", "--time", "30", data["Id"])
             run("docker", "rm", data["Id"])
         print(f"Rank {rank} stopped.")
-    elif args.action == "health":
+    elif args.action in ("poll", "health"):
         if not data:
             raise RuntimeError(f"{name} is absent.")
-        if not ready(rank, data):
+        if not ready(rank, data, args.overlay, poll=args.action == "poll"):
             print(f"Rank {rank} warming.")
             return 1
-        print(f"Rank {rank} ready.")
+        if args.action == "health":
+            print(f"Rank {rank} ready. Overlay profile {tags['io.beastllama.overlay']}.")
     else:
         if data:
             raise RuntimeError(f"{name} already exists. Check its status before restarting.")
@@ -252,7 +345,7 @@ def main():
         if args.action == "probe":
             print(f"Rank {rank} available on {network[0]} with {network[1]} and GID {network[2]}.")
         else:
-            invoke(rank, master, name, tags, network, args.action == "check")
+            invoke(rank, master, name, tags, network, args.action == "check", args.overlay)
     return 0
 
 

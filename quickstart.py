@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright 2026 Robert Hattala / Random Llama Software, LLC
 # SPDX-License-Identifier: Apache-2.0
-"""Prepare and start the two-Spark v1.3 release from rank 0."""
+"""Prepare and start the two-Spark v1.4 release from rank 0."""
 import argparse
 import hashlib
 import ipaddress
@@ -21,15 +21,17 @@ import time
 import urllib.request
 
 
-ROOT = Path.home() / "beastllama-1214-v1.3"
+ROOT = Path.home() / "beastllama-1214-v1.4"
+MARKER = ".beastllama-v1.4"
+ENGINE_ARCHIVE = "beastllama-1214-linux-arm64-v1.4.tar.gz"
 SOURCE = Path(__file__).resolve().parent
 IMAGE = "nvcr.io/nvidia/pytorch@sha256:7531d90bcbe0e43e1f7363029c7e145ce90eebeb494a7b4695fdba0329d7c3c3"
 REPO = "DeepSeek-V4.1-Flash-1214-BeastLlama"
-ASSETS = f"https://github.com/random-llama/{REPO}/releases/download/v1.3/"
+ASSETS = f"https://github.com/random-llama/{REPO}/releases/download/v1.4/"
 RUNTIME_ASSETS = f"https://github.com/random-llama/{REPO}/releases/download/v1.0/"
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
        "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=3"]
-SCRIPTS = ("serve/node.py", "serve/rank.sh", "serve/v13.env")
+SCRIPTS = ("serve/node.py", "serve/rank.sh", "serve/v14.env")
 SUMS = {
     "model/SHA256SUMS": "47270ab992da93d3127f9096e42222a40ad583ad75d2a0905345629c97617bdd",
     "model/ENGRAM.sha256": "eae1b64422b06b0a5ab12ba2ddc03b6461914cf6c807120ba5782ecae3d2010c",
@@ -38,6 +40,9 @@ RANKS = {
     "ranks/rank0of2-super-v2-stageb.bin": "15c922a8252c0e7b8f035415be10854e27c44ed96ac617216674d44f21675e01",
     "stage/ranks/rank1of2-super-v2-stageb.bin": "9de93b5f9ede5d0fdcea19754c352936c90ffdaf58a7fd9843c6f5a5fa18b49f",
 }
+WORKER_RANK = "ranks/rank1of2-super-v2-stageb.bin"
+STAGED_RANK = "stage/" + WORKER_RANK
+WORKER_RANK_BYTES = 107756876241  # prepare/pack.py RANK_FILES[1]
 SIDECARS = {
     "runtime/kit/token_map.json": "14ecfde65869e94ffe60a4fdd4a5fb4e60c83364156e93cda51473de33d1151f",
     "runtime/kit/engram.json": "abb65451c9a62f232b0ebf7208a158c8f6c413837714e4826b3bcdb88a15f451",
@@ -68,6 +73,79 @@ def sha256(path):
         for block in iter(lambda: stream.read(8 << 20), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+def unlocked_files(directory=None):
+    """Only a release-pinned pair may be staged. The user folder supplies bytes, never policy."""
+    pin = SOURCE / "runtime/unlocked.json"
+    if not pin.is_file() or pin.resolve() != pin:
+        raise ValueError("This checkout lacks a trusted runtime/unlocked.json. No model started.")
+    return checked_pair(directory or SOURCE / "unlocked", json.loads(pin.read_text(encoding="utf-8")),
+                        fetch=directory is None)
+
+
+def base_digest(rank):
+    return RANKS[("stage/" if rank else "") + f"ranks/rank{rank}of2-super-v2-stageb.bin"]
+
+
+def checked_pair(directory, document, *, fetch=False):
+    if not isinstance(document, dict) or not isinstance(document.get("profile"), str):
+        raise ValueError("Invalid Unlocked manifest.")
+    profile, ranks = document["profile"], document.get("ranks")
+    if (not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}", profile)
+            or not isinstance(ranks, list) or len(ranks) != 2):
+        raise ValueError("Expected one complete Unlocked pair.")
+    files = []
+    for rank, row in enumerate(ranks):
+        if (not isinstance(row, dict) or row.get("base_sha256") != base_digest(rank)
+                or not isinstance(row.get("sha256"), str) or not re.fullmatch("[a-f0-9]{64}", row["sha256"])
+                or any(type(row.get(k)) is not int or row[k] <= 0 for k in ("entries", "payload_bytes"))):
+            raise ValueError(f"Invalid Unlocked pin for rank {rank}.")
+        path = directory.absolute() / f"rank{rank}of2-{profile}.ovl"
+        if path.is_symlink() or path.resolve() != path or not (path.is_file() or fetch and not path.exists()):
+            raise ValueError(f"Expected a regular, unlinked Unlocked file at {path}.")
+        if path.is_file():
+            before = fingerprint(path)
+            if sha256(path) != row["sha256"] or fingerprint(path) != before:
+                raise ValueError(f"Unlocked rank {rank} failed its checksum or changed during verification.")
+        files.append((path, row))
+    if ranks[0]["sha256"] == ranks[1]["sha256"]:
+        raise ValueError("Expected distinct rank files.")
+    return files
+
+
+def stage_unlocked(overlays, worker_files, *, fetch=False):
+    # Keep both deltas separate from the shared base. Send only rank 1 to the peer.
+    for rank, (src, row) in enumerate(overlays):
+        name = f"unlocked/{row['sha256']}.ovl"
+        relative = "stage/" + name if rank else name
+        dest = ROOT / relative
+        if dest.is_symlink() or dest.resolve() != dest:
+            raise ValueError(f"Refusing linked overlay destination {dest}.")
+        if not dest.exists():
+            dest.parent.mkdir(exist_ok=True, parents=True)
+            if src.is_symlink() or src.resolve() != src:
+                raise ValueError("Unlocked source changed before staging.")
+            if not src.exists() and fetch:
+                say(f"Downloading Unlocked rank {rank} from the v1.4 release ...")
+                stream = urllib.request.urlopen(ASSETS + src.name, timeout=120)
+            else:
+                stream = src.open("rb")
+            with stream as data, tempfile.NamedTemporaryFile(dir=dest.parent) as tmp:
+                digest = hashlib.sha256()
+                for block in iter(lambda: data.read(8 << 20), b""):
+                    digest.update(block)
+                    tmp.write(block)
+                    # Allow aligned TFDSRK01 payloads, a bounded index and the footer.
+                    if tmp.tell() > row["payload_bytes"] + 255 * row["entries"] + (128 << 20) + 16:
+                        raise ValueError(f"Unexpected Unlocked rank {rank} size.")
+                if digest.hexdigest() != row["sha256"]:
+                    raise ValueError(f"Unlocked rank {rank} failed its release checksum.")
+                tmp.flush()
+                os.link(tmp.name, dest)
+        verify({relative: row["sha256"]})
+        if rank:
+            worker_files[name] = row["sha256"]
 
 
 def inventory(path, prefix=""):
@@ -118,17 +196,82 @@ def verify(files):
         save()
 
 
-def host(action, rank, identity, files=None):
+def v13_root(rank, identity):
+    previous = ROOT.with_name("beastllama-1214-v1.3")
+    marker = previous / ".beastllama-v1.3"
+    if (not marker.is_file() or marker.is_symlink() or marker.resolve() != marker
+            or marker.read_text() != f"{rank} {identity}"):
+        raise ValueError(f"Rank {rank}: --reuse-v13 requires the same verified v1.3 pair.")
+    return previous
+
+
+def v13_files(identity):
+    # Trust only the release-pinned inventories. No old executable, script or .verified.json is imported.
+    previous = v13_root(0, identity)
+    for name, expected in SUMS.items():
+        path = previous / name
+        if not path.is_file() or path.resolve() != path or sha256(path) != expected:
+            raise ValueError(f"Cannot verify v1.3 inventory {name}.")
+    model = inventory(previous / "model/SHA256SUMS", "model/")
+    engram = inventory(previous / "model/ENGRAM.sha256", "engram/")
+    head = {**SUMS, **model, **engram, **RANKS}
+    # The head's transfer copy can be discarded once the worker has its own rank.
+    if not (previous / STAGED_RANK).exists() and not (ROOT / STAGED_RANK).exists():
+        del head[STAGED_RANK]
+    for name, expected in inventory(SOURCE / "runtime/archive.sha256").items():
+        if (previous / name).is_file():
+            head[name] = expected
+    worker = {k: v for k, v in model.items() if k == "model/config.json" or k.startswith("model/p16/")}
+    worker.update(engram)
+    worker.update({k.removeprefix("stage/"): v for k, v in RANKS.items() if k.startswith("stage/")})
+    return head, worker
+
+
+def reuse_v13(rank, identity, files, *, apply=False):
+    previous = v13_root(rank, identity)
+    target_device = (ROOT if ROOT.exists() else ROOT.parent).stat().st_dev
+    linked, reusable = [], 0
+    try:
+        for name in files:
+            src, dest = previous / name, ROOT / name
+            if dest.is_symlink() or dest.resolve() != dest:
+                raise ValueError(f"Unsafe v1.4 destination {dest}.")
+            if dest.exists():
+                continue  # Never replace a user's file. Verify the existing bytes below.
+            if (not src.is_file() or src.is_symlink() or src.resolve() != src
+                    or src.stat().st_dev != target_device):
+                raise ValueError(f"Cannot reuse v1.3 file {src}. Use a complete same-filesystem cache.")
+            reusable += src.stat().st_size
+            if apply:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                os.link(src, dest)
+                linked.append((src, dest))
+        if apply:
+            verify(files)
+    except BaseException:
+        for src, dest in linked:
+            if dest.is_file() and not dest.is_symlink() and dest.samefile(src):
+                dest.unlink()
+        raise
+    return reusable
+
+
+def host(action, rank, identity, files=None, *, worker_only=False):
     """Run on each host. Only create a fresh directory or reuse our own marked one."""
-    marker = ROOT / ".beastllama-v1.3"
+    marker = ROOT / MARKER
     owner = f"{rank} {identity}"
     if ROOT.is_symlink() or marker.is_symlink():
         raise ValueError(f"Refusing linked workspace {ROOT}")
     if ROOT.exists() and any(ROOT.iterdir()) and (not marker.is_file() or marker.read_text() != owner):
         raise ValueError(f"Rank {rank}: {ROOT} belongs to another setup. Move it aside first.")
-    if action == "paired":
+    if action == "has-rank":
+        print(json.dumps((ROOT / WORKER_RANK).is_file()))
+        return
+    if action in ("paired", "reuse"):
         if not marker.is_file() or marker.read_text() != owner:
             raise ValueError(f"Rank {rank}: no matching deployment in {ROOT}. Check the worker address.")
+        if action == "reuse":
+            reuse_v13(rank, identity, files, apply=True)
         return
     if action == "verify":
         verify(files)
@@ -138,7 +281,9 @@ def host(action, rank, identity, files=None):
     for program in ("docker", "rsync", "ip", "ss", "nvidia-smi"):
         if not shutil.which(program):
             raise ValueError(f"Rank {rank} needs {program} on PATH.")
-    used = 0
+    used = reuse_v13(rank, identity, files) if files else 0
+    if worker_only:
+        used += WORKER_RANK_BYTES
     for path in ROOT.rglob("*"):
         if path.is_symlink() or not (path.is_dir() or path.is_file()):
             raise ValueError(f"Refusing non-regular workspace entry {path}")
@@ -243,7 +388,7 @@ def download(files, repo=f"randomllama/{REPO}", revision="v1.0"):
     verify(files)
 
 
-def prepare():
+def prepare(*, worker_only=False):
     asset("archive.sha256", "runtime")
     asset("linux-arm64.sha256", "build")
     common = inventory(ROOT / "runtime/runtime/kit.sha256", "runtime/")
@@ -276,10 +421,12 @@ def prepare():
     verify(SIDECARS)
     common.update(SIDECARS)
     for rank, name in enumerate(RANKS):
+        if worker_only and name == STAGED_RANK:
+            continue
         if not (ROOT / name).exists():
             say(f"Packing rank {rank} on the CPU ...")
             cpu("pack.py", "--rank", str(rank), "--out", name)
-    verify(RANKS)
+    verify({k: v for k, v in RANKS.items() if not worker_only or k != STAGED_RANK})
     common.update({k.removeprefix("stage/"): v for k, v in RANKS.items() if k.startswith("stage/")})
     return common
 
@@ -293,18 +440,30 @@ def address(value):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("worker", metavar="user@WORKER_FABRIC_IPV4")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="Check both hosts without downloading or starting.")
     mode.add_argument("--stop", action="store_true", help="Stop this pair, keeping all prepared files.")
+    channel = parser.add_mutually_exclusive_group()
+    channel.add_argument("--unlocked", action="store_true",
+                         help="Use Unlocked and download any missing pinned overlays.")
+    channel.add_argument("--unlocked-dir", type=Path, metavar="DIR",
+                         help="Use Unlocked with the two local overlays in DIR. Never fetch overlays.")
+    parser.add_argument("--reuse-v13", action="store_true",
+                        help="Hard-link and verify the same pair's v1.3 weights and rank caches once.")
     args = parser.parse_args()
+    unlocked = args.unlocked or args.unlocked_dir is not None
+    if args.stop and (unlocked or args.reuse_v13):
+        parser.error("Use --stop alone for the current pair, then start the desired configuration.")
     if not re.fullmatch(r"[a-zA-Z_][a-zA-Z_0-9.-]*@[0-9.]+", args.worker):
         parser.error("Use an SSH login and a literal fabric IPv4 address, e.g. spark@192.168.100.2")
     peer = address(args.worker.split("@")[1])
+    overlays = unlocked_files(args.unlocked_dir) if unlocked else []
+    profile = "Unlocked" if overlays else "Standard"
     if args.stop:
         # A down fabric may have no route. Recover the exact master used in the Docker labels.
-        marker = ROOT / ".beastllama-v1.3"
+        marker = ROOT / MARKER
         if ROOT.is_symlink() or marker.is_symlink() or not marker.is_file():
             raise ValueError(f"Missing trusted deployment marker at {marker}.")
         rank, saved_master, worker = marker.read_text().split()
@@ -324,7 +483,10 @@ def main():
     def remote(action, files=None):
         # Run the same standard-library checks over stdin, without installing an agent.
         cmd = ["python3", "-IB", "-", json.dumps([action, 1, identity, files], separators=(",", ":"))]
-        run([*SSH, args.worker, shlex.join(cmd)], input=Path(__file__).read_bytes())
+        command = [*SSH, args.worker, shlex.join(cmd)]
+        if action == "has-rank":
+            return json.loads(subprocess.check_output(command, input=Path(__file__).read_bytes())) is True
+        run(command, input=Path(__file__).read_bytes())
 
     def node(action, rank, token=None):
         cmd = ["env", "-u", "BEAST_RUN_ID"]
@@ -332,13 +494,16 @@ def main():
             cmd.append("BEAST_RUN_ID=" + token)
         stdin = (SOURCE / "serve/node.py").read_bytes() if action in ("probe", "stop") else None
         cmd.extend(["python3", "-IB", "-" if stdin else "serve/node.py", action, str(rank), master])
+        if overlays and action in ("check", "start", "poll", "health"):
+            row = overlays[rank][1]
+            cmd.extend(["--overlay", row["sha256"], str(row["entries"]), str(row["payload_bytes"])])
         cwd = None if action == "probe" else ROOT
         if rank:
             prefix = f'cd "$HOME/{ROOT.name}" && ' if cwd else ""
             cmd = [*SSH, args.worker, prefix + shlex.join(cmd)]
             cwd = None
         result = subprocess.run(cmd, cwd=cwd, input=stdin)
-        if result.returncode and not (action == "health" and result.returncode == 1):
+        if result.returncode and not (action in ("poll", "health") and result.returncode == 1):
             raise RuntimeError(f"Rank {rank} {action} failed (exit {result.returncode}).")
         return result.returncode == 0
 
@@ -363,27 +528,40 @@ def main():
     for name in (*SCRIPTS, "runtime/archive.sha256", "runtime/linux-arm64.sha256", "runtime/kit.sha256",
                  "prepare/pack.py", "prepare/sidecars.py", "prepare/token_map.json", "prepare/engram.json"):
         if not (SOURCE / name).is_file():
-            raise ValueError(f"Missing {name}. Use the complete v1.3 release checkout.")
-    host("check", 0, identity)
-    remote("check")
+            raise ValueError(f"Missing {name}. Use the complete v1.4 release checkout.")
+    if list(inventory(SOURCE / "runtime/linux-arm64.sha256")) != [ENGINE_ARCHIVE]:
+        raise ValueError("Expected the pinned v1.4 engine archive. Check the release checkout.")
+    head_cache, worker_cache = v13_files(identity) if args.reuse_v13 else (None, None)
+    worker_only = (STAGED_RANK not in head_cache if args.reuse_v13 else
+                   (ROOT / "ranks").is_dir() and not (ROOT / STAGED_RANK).exists() and remote("has-rank"))
+    host("check", 0, identity, head_cache, worker_only=worker_only)
+    remote("check", worker_cache)
     for rank in (0, 1):
         node("probe", rank)
     if args.check:
-        say("Host checks passed. Run without --check to download, prepare and start the pair.")
+        say(f"{profile} host checks passed. Rerun with the same options except --check to start.")
         return
     import fcntl
-    host("init", 0, identity)
-    with (ROOT / ".beastllama-v1.3").open("rb") as lock:
+    host("init", 0, identity, head_cache, worker_only=worker_only)
+    with (ROOT / MARKER).open("rb") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise RuntimeError("Another quickstart is already running on this head.") from None
-        remote("init")
-        files = prepare()
+        remote("init", worker_cache)
+        files = {}
+        stage_unlocked(overlays, files, fetch=args.unlocked)
+        if args.reuse_v13:
+            say("Reusing and verifying v1.3 weights and ranks on both hosts ...")
+            host("reuse", 0, identity, head_cache)
+            remote("reuse", worker_cache)
+        files.update(prepare(worker_only=worker_only))
         # Downloads and CPU packing can take hours. Recheck the destination before writing.
         remote("check")
         say("Sending only worker files and verifying them on rank 1 ...")
-        paths = ["stage/./" + name if name.startswith("ranks/") else name for name in files]
+        # Skip only the transfer. The full inventory, including rank 1, must still pass remote verification.
+        paths = ["stage/./" + name if name.startswith(("ranks/", "unlocked/")) else name for name in files
+                 if not worker_only or name != WORKER_RANK]
         run(["rsync", "-R", "--no-implied-dirs", "--ignore-existing", "--partial-dir=.rsync-partial",
              "--info=progress2", "-e", shlex.join(SSH), "--", *paths, f"{args.worker}:{ROOT.name}/"], cwd=ROOT)
         remote("verify", files)
@@ -398,8 +576,10 @@ def main():
             say("Waiting for both ranks and the loopback API ...")
             deadline = time.monotonic() + 1200
             while time.monotonic() < deadline:
-                if all([node("health", rank, token) for rank in (0, 1)]):
-                    say("BeastLlama-dsv41-1214-v1.3 ready at http://127.0.0.1:8899/v1")
+                # Poll both processes even during warmup. Hash the mounted files only at final readiness.
+                warm = not overlays or all([node("poll", rank, token) for rank in (0, 1)])
+                if warm and all([node("health", rank, token) for rank in (0, 1)]):
+                    say(f"BeastLlama-dsv41-1214-v1.4 {profile} ready at http://127.0.0.1:8899/v1")
                     say("API model ID: BeastLlama-dsv41-1214")
                     return
                 time.sleep(5)
