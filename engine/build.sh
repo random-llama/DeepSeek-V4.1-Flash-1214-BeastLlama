@@ -25,13 +25,14 @@ export LC_ALL=C
 "$nvcc" --version
 test -d "$src/zig"
 case "$out/" in "$src/"*) echo "Use a separate output directory." >&2; exit 2;; esac
+if [[ -n ${CHAIN58_CUBIN:-} ]]; then CHAIN58_CUBIN=$(realpath -e "$CHAIN58_CUBIN"); fi
 if [[ -n ${FATBIN_DIR:-} ]]; then FATBIN_DIR=$(realpath -e "$FATBIN_DIR"); fi
 if [[ -n ${ENGRAM_BF16_CUBIN:-} ]]; then ENGRAM_BF16_CUBIN=$(realpath -e "$ENGRAM_BF16_CUBIN"); fi
 if [[ -n ${GU160_CUBIN:-} ]]; then GU160_CUBIN=$(realpath -e "$GU160_CUBIN"); fi
 
 verify() { printf '%s  %s\n' "$1" "$2" | sha256sum --strict -c -; }
 verify c90dfa01249db1be4245780a052ede752e1361c612ac6d08e2bdada7d599476b "$tokenizer"
-verify f7b3c22a04682afc71669f9fa52e6deda295f3ad84193ae2053688300e0f6bd5 "$root/source.sha256"
+verify 33940be2ad942c10cc38a9252b0a776039dd12d5876a688e1cc2bf2db8121fae "$root/source.sha256"
 verify 4ef9868a74665d9e166f01ed1279b1350db10c4b1d1c8d1742c007b3b11026bf "$root/cuda.sha256"
 verify 7df477bed4d2bca240f90d22c720bfe9aa34b5f6df845174bf64dd0ef12f8a66 "$root/fatbins.sha256"
 (cd "$root" && sha256sum --strict --quiet -c cuda.sha256)
@@ -47,8 +48,15 @@ fats="$out/release/fatbin"
 common=(-O3 -std=c++20 --expt-relaxed-constexpr -D__CUDA_NO_HALF_OPERATORS__ -D__CUDA_NO_HALF_CONVERSIONS__
         -D__CUDA_NO_BFLOAT16_CONVERSIONS__ -D__CUDA_NO_HALF2_OPERATORS__)
 python3 "$root/ordered48.py" "$family/ordered48.cubin" --include "$cuda/include"
-"$nvcc" --std=c++17 -arch=sm_121f -O3 --fmad=false --cubin "$root/cuda/pack_pick.cu" \
-  -Xptxas=-v -o "$family/chain58.cubin" 2>&1 | tee "$out/pack_pick.log"
+# nvcc encodes a source-specific identifier in the private symbol table.
+# Accept only the measured copy when reusing the previous release's kernel.
+if [[ -n ${CHAIN58_CUBIN:-} ]]; then
+  verify 8a6164678d6fc92281f08d51e151f0f3639c291c80c147d16957bcd217c43b72 "$CHAIN58_CUBIN"
+  cp "$CHAIN58_CUBIN" "$family/chain58.cubin"
+else
+  "$nvcc" --std=c++17 -arch=sm_121f -O3 --fmad=false --cubin "$root/cuda/pack_pick.cu" \
+    -Xptxas=-v -o "$family/chain58.cubin" 2>&1 | tee "$out/pack_pick.log"
+fi
 "$nvcc" "${common[@]}" -gencode=arch=compute_121a,code=sm_121a -Xptxas=-v \
   --cubin "$root/cuda/mhc_finish.cu" -o "$family/mhc_finish.cubin" 2>&1 | tee "$out/mhc_finish.log"
 # Standalone BF16+BF16->BF16 Engram TP2 reduction kernel so dsv41_ops.fatbin stays byte-identical to v1.1 (CUDA 13.3.73).

@@ -42455,11 +42455,11 @@ index 0000000..182e887
 +    try std.testing.expect(!t.active);
 +}
 diff --git a/zig/src/families/dsv41/lanes.zig b/zig/src/families/dsv41/lanes.zig
-index b9a4c0e..a832574 100644
+index b9a4c0e..8ae935a 100644
 --- a/zig/src/families/dsv41/lanes.zig
 +++ b/zig/src/families/dsv41/lanes.zig
 @@ -1,3 +1,4 @@
-+// BeastLlama 1214 c66a. Modified by Random Llama Software, LLC, 2026-12-22. See NOTICE. Updated for c81b (v1.1), 2026-12-23.
++// BeastLlama 1214 c66a. Modified by Random Llama Software, LLC, 2026-12-22. See NOTICE. Updated for c81b (v1.1), 2026-12-23. Updated for v1.4, 2026-12-26.
  //! DeepSeek-V4.1-Flash behind TensorFold 1.0's lane core (core/lanes): the round loop picks each round's streams and
  //! windows and keeps the accepted rows; this backend runs them on the port's model (model.zig) with the served lane's
  //! arithmetic. Each stream has a pool slot (its window rings, positional stores and drafter rings) and an extent of
@@ -43547,7 +43547,7 @@ index b9a4c0e..a832574 100644
          var clash: ?usize = null;
          for (used) |u| {
              if (base < u[1] and u[0] < base + size) clash = @max(clash orelse 0, u[1]);
-@@ -262,97 +1209,1453 @@ pub fn parseMs(a: std.mem.Allocator, text: []const u8) ![]const f64 {
+@@ -262,97 +1209,1462 @@ pub fn parseMs(a: std.mem.Allocator, text: []const u8) ![]const f64 {
  }
  
  /// A stream's place in the pool and the drafts it holds.
@@ -44531,6 +44531,8 @@ index b9a4c0e..a832574 100644
 +    midrange: bool = false,
 +    fair_entry: bool = false,
 +    fair_logged: bool = false,
++    fair_short_c8: u8 = 0,
++    fair_c8_logged: bool = false,
 +    call_prefix: bool = false,
 +    call_chain: bool = false,
 +    decode_suffix_en: bool = true, // Phase 18.2: TF_DS_DECODE_SUFFIX=1 (1..32 fresh suffix tokens via decode graph)
@@ -44874,6 +44876,13 @@ index b9a4c0e..a832574 100644
 +        }
 +        ln.dflash_chain_2x4 = if (std.c.getenv("TF_DS_DFLASH_CHAIN_2X4")) |v| std.mem.eql(u8, std.mem.span(v), "1") else false;
 +        ln.fair_entry = if (std.c.getenv("TF_DS_W10_FAIR_ENTRY")) |v| std.mem.eql(u8, std.mem.span(v), "1") else false;
++        ln.fair_short_c8 = if (std.c.getenv("TF_DS_V14_FAIR_SHORT_C8")) |v| blk: {
++            const sp = std.mem.span(v);
++            if (std.mem.eql(u8, sp, "2")) break :blk 2;
++            if (std.mem.eql(u8, sp, "1")) break :blk 1;
++            break :blk 0;
++        } else 0;
++        if (ln.fair_short_c8 != 0 and !@import("builtin").is_test) std.debug.print("V14_FAIR_SHORT_C8 mode={d}\n", .{ln.fair_short_c8});
 +        ln.dflash_tree_en = if (std.c.getenv("TF_DS_DFLASH_TREE")) |v| std.mem.eql(u8, std.mem.span(v), "1") else false;
 +        if (std.c.getenv("TF_DS_DFLASH_TREE_NODES")) |v| {
 +            const raw_n = std.fmt.parseInt(usize, std.mem.span(v), 10) catch 8;
@@ -45040,7 +45049,7 @@ index b9a4c0e..a832574 100644
              .prefill = prefillFn,
              .prefill_part = prefillPartFn,
              .first = firstFn,
-@@ -361,82 +2664,1378 @@ pub const Lanes = struct {
+@@ -361,8 +2673,14 @@ pub const Lanes = struct {
              .verify = verifyFn,
              .keep = keepFn,
              .draft = draftFn,
@@ -45055,33 +45064,10 @@ index b9a4c0e..a832574 100644
          } };
      }
  
--    /// The facts the round loop reads: windows of the pending row and up to the drafter's block, several streams'
--    /// windows in one forward of at most 16 rows (four streams), the drafter's chances, the served lane's round ms.
--    pub fn facts(self: *const Lanes) lanes.Model {
--        const drafting = self.m.drafting();
--        return .{
--            .exact_width = window_rows,
--            .gpu_tokens = false,
--            .mtp = drafting,
--            .speculate = drafting,
--            .speculate_early = false,
--            .drafts = if (self.m.dr) |dr| @intCast(dr.n) else 1,
--            .window_costs = self.wc[0..],
--            .mtp_step_ms = draft.draft_ms,
--            .solo_head_overhead_ms = if (drafting and self.solo_overhead) draft.draft_ms else null, // opt-in: the Python engine's fixed draft allowance
--            .copy_proposals = !(drafting and self.no_copies), // opt-in: the draft head proposes; the Python engine makes no copies either
--            .streams_exact = true,
--            .hidden_rows = true,
--            .batch_rows = @intCast(self.m.eng.round_rows),
--            .max_streams = @intCast(self.m.streams),
--            .shared_costs = self.sc[0..self.m.eng.round_rows],
--            .draft_probabilities = drafting,
--            .draft_streams = drafting,
--        };
-+    /// The facts the round loop reads: windows of the pending row and up to the drafter's block, several streams'
-+    /// windows in one forward of at most 16 rows (four streams), the drafter's chances, the served lane's round ms.
-+    pub fn facts(self: *const Lanes) lanes.Model {
-+        const drafting = self.m.drafting();
+@@ -370,25 +2688,86 @@ pub const Lanes = struct {
+     /// windows in one forward of at most 16 rows (four streams), the drafter's chances, the served lane's round ms.
+     pub fn facts(self: *const Lanes) lanes.Model {
+         const drafting = self.m.drafting();
 +        if (self.neural_tree16 and drafting and self.autoskip_mode != 2) {
 +            const ew: u32 = @intCast(@max(window_rows, self.tree_max_rows));
 +            return .{
@@ -45109,26 +45095,34 @@ index b9a4c0e..a832574 100644
 +                .lane_costs = self.lc[0..self.m.eng.round_rows],
 +            };
 +        }
-+        return .{
+         return .{
 +            .json_target = self.jsonReady(),
 +            .fair_chunk_rows = self.fairChunkRows(),
-+            .exact_width = window_rows,
-+            .gpu_tokens = false,
-+            .mtp = drafting,
-+            .speculate = drafting,
-+            .speculate_early = false,
+             .exact_width = window_rows,
+             .gpu_tokens = false,
+             .mtp = drafting,
+             .speculate = drafting,
+             .speculate_early = false,
+-            .drafts = if (self.m.dr) |dr| @intCast(dr.n) else 1,
+-            .window_costs = self.wc[0..],
+-            .mtp_step_ms = draft.draft_ms,
+-            .solo_head_overhead_ms = if (drafting and self.solo_overhead) draft.draft_ms else null, // opt-in: the Python engine's fixed draft allowance
+-            .copy_proposals = !(drafting and self.no_copies), // opt-in: the draft head proposes; the Python engine makes no copies either
 +            .drafts = if (self.m.dr) |dr| @intCast(if (self.pld_max8) @as(usize, 31) else if (self.chain10_en) @as(usize, 15) else if (dr.dflash) |df| (if (self.dflash_tree_en) @max(df.solo_b, self.dflash_tree_nodes) else if (self.dflash_chain_2x4) @max(df.solo_b, @as(usize, 8)) else df.solo_b) else if (dr.two_hop_en) @min(draft.max_block, dr.n + 1) else dr.n) else 1,
 +            .window_costs = self.wc[0..window_rows],
 +            .mtp_step_ms = 0.0, // BEAST: DSpark drafts entire block in 1 parallel pass
 +            .solo_head_overhead_ms = if (drafting) (if (self.m.dr != null and self.m.dr.?.dflash != null) @as(f32, 1.5) else self.dink_draft_ms) else null, // BEAST Phase 17: real draft_ms
 +            .copy_proposals = !self.pure_head, // controlled comparisons isolate MTP from copied windows
-+            .streams_exact = true,
-+            .hidden_rows = true,
+             .streams_exact = true,
+             .hidden_rows = true,
+-            .batch_rows = @intCast(self.m.eng.round_rows),
+-            .max_streams = @intCast(self.m.streams),
+-            .shared_costs = self.sc[0..self.m.eng.round_rows],
 +            .batch_rows = if (self.serial) 1 else verifyBudget(self.m.eng.round_rows),
 +            .max_streams = if (self.serial) 1 else @intCast(self.m.streams),
 +            .shared_costs = self.sc[0..verifyBudget(self.m.eng.round_rows)],
-+            .draft_probabilities = drafting,
-+            .draft_streams = drafting,
+             .draft_probabilities = drafting,
+             .draft_streams = drafting,
 +            .fill_lanes = self.fill_lanes,
 +            .lane_costs = self.lc[0..self.m.eng.round_rows],
 +        };
@@ -45153,7 +45147,7 @@ index b9a4c0e..a832574 100644
 +            if (kept == protected.len) return .{ .status = .too_many_states };
 +            protected[kept] = .{ sn.base, sn.base + sn.at };
 +            kept += 1;
-+        };
+         };
 +        var slots_free: usize = 0;
 +        for (self.used[0..self.m.streams]) |used| slots_free += @intFromBool(!used);
 +        const context51 = self.m.window_cap;
@@ -45162,46 +45156,35 @@ index b9a4c0e..a832574 100644
 +            return .{ .status = .too_long, .pool = self.m.pool_cap, .live = count, .protected = kept, .slots_free = slots_free };
 +        return observation.placement(live[0..count], protected[0..kept], fit51,
 +            self.m.pool_cap, prompt, max_new, self.m.eng.round_rows, slots_free);
-+    }
-+
-+    fn of(ptr: *anyopaque) *Lanes {
-+        return @ptrCast(@alignCast(ptr));
-+    }
-+
-+    fn take(self: *Lanes, token: u32) u64 {
-+        const h = self.next;
-+        self.drawn[h % ring] = token;
-+        self.next += 1;
-+        return h;
-+    }
-+
-+    fn value(self: *const Lanes, feed: be.Feed) u32 {
-+        return switch (feed) {
-+            .handle => |h| self.drawn[h % ring],
-+            .value => |v| v,
-+        };
-+    }
-+
-+    /// The frame being built goes to rank 1 (after `begin` and the fields), or to ranks 1-3 on the four-node split.
-+    fn flush(self: *Lanes) !void {
-+        if (self.peer == null) return;
+     }
+ 
+     fn of(ptr: *anyopaque) *Lanes {
+@@ -412,12 +2791,15 @@ pub const Lanes = struct {
+     /// The frame being built goes to rank 1 (after `begin` and the fields), or to ranks 1-3 on the four-node split.
+     fn flush(self: *Lanes) !void {
+         if (self.peer == null) return;
 +        if (self.m.decode_cost) |dc| dc.send(true);
-+        for (self.m.followers()) |l| try l.?.send(self.wire.buf.items);
+         for (self.m.followers()) |l| try l.?.send(self.wire.buf.items);
 +        if (self.m.decode_cost) |dc| dc.send(false);
-+    }
-+
-+    fn begin(self: *Lanes, kind: Kind) !bool {
-+        if (self.peer == null) return false;
-+        try self.wire.begin(self.gpa, kind, self.step);
+     }
+ 
+     fn begin(self: *Lanes, kind: Kind) !bool {
+         if (self.peer == null) return false;
+         try self.wire.begin(self.gpa, kind, self.step);
 +        if (self.m.decode_cost) |dc| dc.command(kind, self.step, 0);
-+        self.step += 1;
-+        return true;
-+    }
-+
-+    fn send(self: *Lanes, kind: Kind) !void {
-+        if (try self.begin(kind)) try self.flush();
-+    }
-+
+         self.step += 1;
+         return true;
+     }
+@@ -426,35 +2808,1299 @@ pub const Lanes = struct {
+         if (try self.begin(kind)) try self.flush();
+     }
+ 
+-    // -- the vtable ---------------------------------------------------------------------------------------------
+-
+-    /// The lowest free slot, the first extent that fits, the prompt in chunks of the served size (at multiples of it:
+-    /// the chunks the gates checked; the host's chunk plan is not followed), the head's draw of the first token.
+-    fn prefillFn(ptr: *anyopaque, s: *lanes.Stream) anyerror!void {
+-        if (!try of(ptr).prefillPart(s, std.math.maxInt(usize))) return error.FillUnfinished;
 +    // The local-top-k path computes rd.hl on both ranks but never writes
 +    // rd.logits. Gather only this row from the current head, in rank order.
 +    fn gatherSampleRow(m: *Model, idx: usize) !void {
@@ -45211,8 +45194,11 @@ index b9a4c0e..a832574 100644
 +        defer if (m.eng.ring) |rg| rg.setActive(false);
 +        try m.eng.gatherF32(m.rd.hl + idx * hn * 4, m.rd.hg, hn);
 +        try m.stream.synchronize();
-+    }
-+
+     }
+ 
+-    /// The prompt pass in pieces of `chunks` chunks (opened at its first): true once it reached the head and drew the first token.
+-    fn prefillPartFn(ptr: *anyopaque, s: *lanes.Stream, chunks: usize) anyerror!bool {
+-        return of(ptr).prefillPart(s, chunks);
 +    fn fullSampleRow(self: *Lanes, idx: usize, count: usize) ![]f32 {
 +        const m = self.m;
 +        if (idx >= count or count > m.eng.round_rows or m.two != null or m.world != 2 or m.vocab != 2 * m.eng.w.head.n or self.peer == null) return error.BadRound;
@@ -45225,8 +45211,12 @@ index b9a4c0e..a832574 100644
 +        const d = m.ctx.d;
 +        try d.check(d.api.cuMemcpyDtoH_v2(row.ptr, m.rd.hg, row.len * 4), "cuMemcpyDtoH(sample_row)");
 +        return row;
-+    }
-+
+     }
+ 
+-    fn prefillPart(self: *Lanes, s: *lanes.Stream, chunks: usize) !bool {
+-        const m = self.m;
+-        const t0 = m.now();
+-        defer if (self.prof) |*p| {
 +    // -- the vtable ---------------------------------------------------------------------------------------------
 +
 +    /// The lowest free slot, the first extent that fits, the prompt in chunks of the served size (at multiples of it:
@@ -46223,6 +46213,7 @@ index b9a4c0e..a832574 100644
 +    }
 +
 +    const fair_slices = [_][2]usize{ .{ 0, 8 }, .{ 8, 20 }, .{ 8, 40 }, .{ 20, 32 }, .{ 20, 40 }, .{ 32, 40 } };
++    const fair_slices2 = [_][2]usize{ .{ 0, 15 }, .{ 15, 27 }, .{ 15, 40 }, .{ 27, 40 } };
 +    fn nextFairMode(li: usize, allow_yield: bool) !u8 {
 +        return switch (li) {
 +            0 => if (allow_yield) 2 else error.BadChunk,
@@ -46232,9 +46223,31 @@ index b9a4c0e..a832574 100644
 +            else => error.BadChunk,
 +        };
 +    }
++    fn nextFairMode2(li: usize, allow_yield: bool) !u8 {
++        return switch (li) {
++            0 => if (allow_yield) 69 else error.BadChunk,
++            15 => if (allow_yield) 70 else 71,
++            27 => 72,
++            else => error.BadChunk,
++        };
++    }
 +    fn fairPeersOk(self: *const Lanes, cur: *const lanes.Stream) bool {
 +        const peers = self.runnablePeers(cur);
 +        return peers >= 1 and peers <= 3;
++    }
++    fn coldShortFairOk(self: *const Lanes, f: *const Fill, n: usize, next_n: usize, cut: usize) bool {
++        if (self.fair_short_c8 == 0) return false;
++        const m = self.m;
++        const s = f.s;
++        if (f.start != 0 or f.resumed_at != 0 or f.replay != 0 or cut != 0) return false;
++        if (f.len > @min(@as(usize, 256), m.pf_chunk_rows)) return false;
++        if (s.reuse.saved != null or s.reuse_failed or s.cut_in_limit != 0 or
++            s.between != null or s.json_session != null or s.images.len != 0) return false;
++        const whole = n == f.len and next_n == 0;
++        const odd_cut = f.fine_mode and f.len % 2 == 1 and f.last_end == f.len - 1 and n == f.last_end and next_n == 1;
++        if (!whole and !odd_cut) return false;
++        const peers = self.runnablePeers(s);
++        return peers >= 4 and peers <= 7;
 +    }
 +    fn runnablePeers(self: *const Lanes, cur: *const lanes.Stream) usize {
 +        var n: usize = 0;
@@ -46251,8 +46264,12 @@ index b9a4c0e..a832574 100644
 +            c.kv_sources.has(20) and c.index_sources.has(20) and c.index_sources.has(32) and std.mem.eql(u16, c.engram_layers.slice(), &.{ 1, 14 });
 +    }
 +    fn runFairMode(m: *Model, seq: []const i32, start: usize, n: usize, replay: usize, next_n: usize, mode: u8, next_out: ?*usize) !model.LayeredStatus {
-+        if (mode < 2 or mode > 7) return error.BadChunk;
-+        const l0, const l1 = fair_slices[mode - 2];
++        const l0, const l1 = if (mode >= 2 and mode <= 7)
++            fair_slices[mode - 2]
++        else if (mode >= 69 and mode <= 72)
++            fair_slices2[mode - 69]
++        else
++            return error.BadChunk;
 +        const e = &m.eng;
 +        if (e.ring) |rg| rg.setActive(true);
 +        if (e.ring_m) |rgm| rgm.setActive(true);
@@ -46345,10 +46362,8 @@ index b9a4c0e..a832574 100644
 +    // Never skip a checkpoint, a tool path, or a row needed for sampling.
 +    fn coldLastHead(enabled: bool, start: usize, len: usize, save_middle: bool, has_tools: bool) bool {
 +        return enabled and start == 0 and len >= 2 and len <= 8 and !save_middle and !has_tools;
-     }
- 
--    fn of(ptr: *anyopaque) *Lanes {
--        return @ptrCast(@alignCast(ptr));
++    }
++
 +    test "W10 only project the final row on uninterrupted cold plain text" {
 +        const T = std.testing;
 +        try T.expect(coldLastHead(true, 0, 7, false, false));
@@ -46358,25 +46373,15 @@ index b9a4c0e..a832574 100644
 +        try T.expect(!coldLastHead(true, 0, 1, false, false));
 +        try T.expect(!coldLastHead(true, 0, 9, false, false));
 +        try T.expect(!coldLastHead(false, 0, 7, false, false));
-     }
- 
--    fn take(self: *Lanes, token: u32) u64 {
--        const h = self.next;
--        self.drawn[h % ring] = token;
--        self.next += 1;
--        return h;
++    }
++
 +    // On a nonterminal prompt extension there is no complete-logit snapshot.
 +    // Preserve all causal rows and taps. Only project the row that is drawn.
 +    fn lastHeadEligible(enabled: bool, start: usize, len: usize) bool {
 +        return enabled and start > 0 and len -| start > 1 and len -| start <= max_suffix_rows and
 +            !terminalBoundary(true, len, 0);
-     }
- 
--    fn value(self: *const Lanes, feed: be.Feed) u32 {
--        return switch (feed) {
--            .handle => |h| self.drawn[h % ring],
--            .value => |v| v,
--        };
++    }
++
 +    test "W10 project just the drawn warm row without losing a terminal checkpoint" {
 +        const T = std.testing;
 +        try T.expect(lastHeadEligible(true, 4096, 4113));
@@ -46387,21 +46392,12 @@ index b9a4c0e..a832574 100644
 +        try T.expect(!lastHeadEligible(true, 4096, 4096));
 +        try T.expect(!lastHeadEligible(true, 4096, 4097));
 +        try T.expect(!lastHeadEligible(true, 4096, 4129));
-     }
- 
--    /// The frame being built goes to rank 1 (after `begin` and the fields), or to ranks 1-3 on the four-node split.
--    fn flush(self: *Lanes) !void {
--        if (self.peer == null) return;
--        for (self.m.followers()) |l| try l.?.send(self.wire.buf.items);
++    }
++
 +    fn suffixForceFullHead(first_sha: bool, complete_snap: bool, use_local_topk: bool, joined_turn: bool) bool {
 +        return first_sha or (!joined_turn and (complete_snap or !use_local_topk));
-     }
- 
--    fn begin(self: *Lanes, kind: Kind) !bool {
--        if (self.peer == null) return false;
--        try self.wire.begin(self.gpa, kind, self.step);
--        self.step += 1;
--        return true;
++    }
++
 +    // A tool prompt needs the same row groups with a live peer as alone.
 +    // Layer turns only yield between layers. They never publish a role snapshot.
 +    fn layerPromptSafe(self: *const Lanes, s: *const lanes.Stream) bool {
@@ -46416,15 +46412,12 @@ index b9a4c0e..a832574 100644
 +            m.eng.round_rows >= max_suffix_rows and
 +            s.images.len == 0 and s.gate == null and s.json_session == null and
 +            (s.tool_catalog or (s.dsml_opening.len == 0 and s.dsml_openings.len == 0));
-     }
- 
--    fn send(self: *Lanes, kind: Kind) !void {
--        if (try self.begin(kind)) try self.flush();
++    }
++
 +    fn rolePairSafe(self: *const Lanes, s: *const lanes.Stream) bool {
 +        return !s.tool_catalog and self.layerPromptSafe(s);
-     }
- 
--    // -- the vtable ---------------------------------------------------------------------------------------------
++    }
++
 +    fn rolePairRestoreOk(self: *const Lanes, s: *const lanes.Stream, sn: *const Snap, anchor: usize, cut: usize, origin: usize) bool {
 +        const ids = s.prompt();
 +        return sn.role_pair and sn.backed and !sn.terminal and !sn.turn and sn.short == .none and !sn.call_prefix and sn.logits == null and
@@ -46434,22 +46427,15 @@ index b9a4c0e..a832574 100644
 +            ids[anchor] == 128804 and ids[anchor + 1] == 128822 and
 +            self.matchesReplay(sn, origin, s.images.len);
 +    }
- 
--    /// The lowest free slot, the first extent that fits, the prompt in chunks of the served size (at multiples of it:
--    /// the chunks the gates checked; the host's chunk plan is not followed), the head's draw of the first token.
--    fn prefillFn(ptr: *anyopaque, s: *lanes.Stream) anyerror!void {
--        if (!try of(ptr).prefillPart(s, std.math.maxInt(usize))) return error.FillUnfinished;
++
 +    // A cached length alone does not establish how its keys were generated.
 +    // Keep a value, never a borrowed pointer across cache publications.
 +    fn shortOrigin(sn: *const Snap) bool {
 +        return sn.backed and sn.short == .decoder and sn.at != 0 and sn.at % 2 == 0 and
 +            sn.at <= sn.short_source and sn.short_source <= max_suffix_rows and
 +            !sn.call_prefix and !sn.turn and !sn.terminal and !sn.role_pair and sn.decoder_floor == null;
-     }
- 
--    /// The prompt pass in pieces of `chunks` chunks (opened at its first): true once it reached the head and drew the first token.
--    fn prefillPartFn(ptr: *anyopaque, s: *lanes.Stream, chunks: usize) anyerror!bool {
--        return of(ptr).prefillPart(s, chunks);
++    }
++
 +    fn shortFrame(f: *const Fill, cut: usize) bool {
 +        return f.restored_short and !f.assistant_mark and f.replay == 0 and f.last_end <= f.start and
 +            f.len <= 2 * max_suffix_rows and canMergeTurn(f.start, cut, f.len);
@@ -46470,10 +46456,12 @@ index b9a4c0e..a832574 100644
 +        if (s.json_session != null or s.gate != null or s.cut_in_limit != 0) return false;
 +        if (s.between) |b| if (b.wanted(b.ptr)) return false;
 +        return l.parent_calls == 0 and !l.call_prefix_ready;
-     }
- 
-     fn prefillPart(self: *Lanes, s: *lanes.Stream, chunks: usize) !bool {
-@@ -446,15 +4045,26 @@ pub const Lanes = struct {
++    }
++
++    fn prefillPart(self: *Lanes, s: *lanes.Stream, chunks: usize) !bool {
++        const m = self.m;
++        const t0 = m.now();
++        defer if (self.prof) |*p| {
              p.prefill += m.now() - t0;
          };
          if (self.fill) |f| if (f.s != s) {
@@ -46503,7 +46491,7 @@ index b9a4c0e..a832574 100644
          const f = &self.fill.?;
          const seq = self.seqs[f.slot].items;
          m.fill_seq = seq;
-@@ -463,35 +4073,376 @@ pub const Lanes = struct {
+@@ -463,35 +4109,384 @@ pub const Lanes = struct {
              m.joinAhead();
              m.fill_seq = &.{};
          }
@@ -46775,10 +46763,16 @@ index b9a4c0e..a832574 100644
 +                next_n = len - n;
 +            }
 +            const turn = if (layer_peer != null) null else self.shortTurn(f, n, next_n, cut);
-+            const use_fair = turn != null and self.fair_entry and self.fairPeersOk(s) and fairSliceOk(m, start, n, f.replay);
++            const cold_c8 = turn != null and self.fair_entry and self.coldShortFairOk(f, n, next_n, cut) and fairSliceOk(m, start, n, f.replay);
++            const use_fair = turn != null and self.fair_entry and (self.fairPeersOk(s) or cold_c8) and fairSliceOk(m, start, n, f.replay);
 +            if (use_fair and !self.fair_logged) {
 +                self.fair_logged = true;
 +                std.debug.print("W10_FAIR_ENTRY rows={d} peers={d}\n", .{ n, self.runnablePeers(s) });
++            }
++            const use_two_turn = cold_c8 and self.fair_short_c8 == 2;
++            if (cold_c8 and !self.fair_c8_logged and !@import("builtin").is_test) {
++                self.fair_c8_logged = true;
++                std.debug.print("V14_FAIR_SHORT_C8 rows={d} peers={d} turns={d}\n", .{ n, self.runnablePeers(s), if (use_two_turn) @as(u8, 2) else @as(u8, 3) });
 +            }
 +            if (layer_peer) |b| {
 +                f.head = try self.runLayerTurns(f, seq, n, next_n, b, keep_fold, s);
@@ -46792,7 +46786,9 @@ index b9a4c0e..a832574 100644
 +                var between_err: ?anyerror = null;
 +                while (true) {
 +                    const allow_y = if (turn != null) first_half else (s.between != null and s.between.?.wanted(s.between.?.ptr));
-+                    const mode: u8 = if (use_fair) try nextFairMode(cur_li, cur_li == 0 or (between_err == null and !s.isCancelled() and turn.?.wanted(turn.?.ptr) and self.fairPeersOk(s))) else @intFromBool(allow_y);
++                    const peers_ok = self.fairPeersOk(s) or self.coldShortFairOk(f, n, next_n, cut);
++                    const want_y = cur_li == 0 or (between_err == null and !s.isCancelled() and turn.?.wanted(turn.?.ptr) and peers_ok);
++                    const mode: u8 = if (use_two_turn) try nextFairMode2(cur_li, want_y) else if (use_fair) try nextFairMode(cur_li, want_y) else @intFromBool(allow_y);
 +                    if (try self.begin(.fill_chunk_step)) {
 +                        try self.wire.int(self.gpa, u64, start);
 +                        try self.wire.int(self.gpa, u32, @intCast(n));
@@ -46891,7 +46887,7 @@ index b9a4c0e..a832574 100644
          return true;
      }
  
-@@ -504,20 +4455,20 @@ pub const Lanes = struct {
+@@ -504,20 +4499,20 @@ pub const Lanes = struct {
              try self.wire.int(self.gpa, u64, l.base);
              try self.flush();
          }
@@ -46915,7 +46911,7 @@ index b9a4c0e..a832574 100644
          if (self.streams.fetchRemove(s)) |old| self.used[old.value.slot] = false;
          const slot = std.mem.indexOfScalar(bool, self.used[0..self.m.streams], false) orelse return error.NoFreeSlot;
          var taken: [max_streams][2]usize = undefined;
-@@ -527,43 +4478,95 @@ pub const Lanes = struct {
+@@ -527,43 +4522,95 @@ pub const Lanes = struct {
              taken[nt] = .{ l.base, l.end };
              nt += 1;
          }
@@ -46987,6 +46983,10 @@ index b9a4c0e..a832574 100644
              kept = null;
              s.reuse_failed = true;
          };
+-        // the rows this stream writes are no other kept state's
+-        self.staleOver(if (kept != null and !moved) base + kept.?.at else base, base + size, kept);
+-        try self.streams.put(gpa, s, .{ .slot = slot, .base = base, .end = base + size });
+-        self.used[slot] = true;
 +        const resumed_at: usize = if (kept) |sn| sn.at else 0;
 +        if (s.cut_in_limit > 0 and len -| resumed_at > s.cut_in_limit) return error.FillBusy;
 +        // A lookup is only a hint. Prove no picture needs the parked owner's
@@ -46999,11 +46999,10 @@ index b9a4c0e..a832574 100644
 +            sn.wanted = 0;
 +            if (!moved) sn.end = @max(sn.end, base + size); // its extent now: the next resume in place finds it held
 +        }
-         // the rows this stream writes are no other kept state's
--        self.staleOver(if (kept != null and !moved) base + kept.?.at else base, base + size, kept);
++        // the rows this stream writes are no other kept state's
 +        self.staleOver(if (kept != null and !moved) base + kept.?.at else base, base + size, if (moved) null else kept);
-         try self.streams.put(gpa, s, .{ .slot = slot, .base = base, .end = base + size });
-         self.used[slot] = true;
++        try self.streams.put(gpa, s, .{ .slot = slot, .base = base, .end = base + size });
++        self.used[slot] = true;
          errdefer {
              _ = self.streams.remove(s);
              self.used[slot] = false;
@@ -47020,7 +47019,7 @@ index b9a4c0e..a832574 100644
          // images: each span's positions dead in the sequence (negative: no Engram n-gram reaches into or across one),
          // its rows ready (a gate's) or the tower's (rank 0), all of them sent to rank 1 after the fill's start
          var spans: std.ArrayList(@import("prompt.zig").Span) = .empty;
-@@ -574,12 +4577,16 @@ pub const Lanes = struct {
+@@ -574,12 +4621,16 @@ pub const Lanes = struct {
              const image_id = m.cfg.image_token orelse return error.NoVision;
              const row_bytes = m.cfg.hidden * 2;
              var at_row: usize = 0;
@@ -47037,7 +47036,7 @@ index b9a4c0e..a832574 100644
                  if (img.rows) {
                      if (img.bytes.len != img.tokens * row_bytes) return error.BadImageRows;
                      try rows.appendSlice(gpa, img.bytes);
-@@ -605,7 +4612,7 @@ pub const Lanes = struct {
+@@ -605,7 +4656,7 @@ pub const Lanes = struct {
              var off: usize = 0;
              while (off < rows.items.len) {
                  const n = @min(image_piece, rows.items.len - off);
@@ -47046,7 +47045,7 @@ index b9a4c0e..a832574 100644
                      try self.wire.int(gpa, u32, @intCast(spans.items.len));
                      for (spans.items) |sp| {
                          try self.wire.int(gpa, u64, sp.at);
-@@ -617,34 +4624,88 @@ pub const Lanes = struct {
+@@ -617,34 +4668,88 @@ pub const Lanes = struct {
                  }
                  off += n;
              }
@@ -47151,7 +47150,7 @@ index b9a4c0e..a832574 100644
          return l.first;
      }
  
-@@ -666,22 +4727,92 @@ pub const Lanes = struct {
+@@ -666,22 +4771,92 @@ pub const Lanes = struct {
          const m = self.m;
          const gpa = self.gpa;
          if (windows.len > max_streams) return error.WindowTooWide;
@@ -47248,7 +47247,7 @@ index b9a4c0e..a832574 100644
          if (try self.begin(.verify)) {
              try self.wire.int(gpa, u32, @intCast(windows.len));
              for (wins[0..windows.len]) |w| {
-@@ -691,114 +4822,1603 @@ pub const Lanes = struct {
+@@ -691,23 +4866,115 @@ pub const Lanes = struct {
                  try self.wire.int(gpa, u64, w.start);
                  try self.wire.int(gpa, u8, @intFromBool(w.absorb));
                  try self.wire.ids(gpa, w.ids);
@@ -47258,16 +47257,20 @@ index b9a4c0e..a832574 100644
 +                } else {
 +                    try self.wire.int(gpa, u8, 0);
 +                }
-+            }
+             }
 +            try self.wire.int(gpa, u8, @intCast(pcssp_cn));
 +            for (0..pcssp_cn) |ci| try self.wire.int(gpa, u32, @bitCast(m.rd.pcssp_confs_host[ci]));
 +            // Existing verify flags byte. Bit 0 is greedy and bit 1 selects
 +            // the trace graph on both ranks for this same target invocation.
 +            try self.wire.int(gpa, u8, @as(u8,@intFromBool(greedy)) | (@as(u8,@intFromBool(self.mode47==1))<<1));
-+            try self.flush();
-+        }
-+        const t1 = m.now();
-+        const rows = try self.built.build(gpa, &self.seqs, wins[0..windows.len]);
+             try self.flush();
+         }
+         const t1 = m.now();
+         const rows = try self.built.build(gpa, &self.seqs, wins[0..windows.len]);
+-        try m.verify(rows, self.built.absorb[0..windows.len]);
+-        const t2 = m.now();
+-        // every row greedy: the device's argmax (R tokens back); else the logits for the host's draws
+-        var greedy = true;
 +        var shadow_event = false;
 +        if (m.rd.shadow_pin) |pin| {
 +            m.rd.shadow_rows = 0;
@@ -47290,7 +47293,10 @@ index b9a4c0e..a832574 100644
 +            }
 +        }
 +        m.eng.wave.trace47(self.mode47==1);
-+        for (windows) |w| {
+         for (windows) |w| {
+-            if (w.stream.sampling) |sm| if (sm.temperature > 0) {
+-                greedy = false;
+-            };
 +            const l_clr = self.streams.getPtr(w.stream) orelse return error.UnknownStream;
 +            self.slot_owner_snap[l_clr.slot] = null;
 +        }
@@ -47353,29 +47359,28 @@ index b9a4c0e..a832574 100644
 +                const excess = @max(@as(f32, 0.0), ov_f[wi] - batch_dens);
 +                w_ov.stream.expert_overlap = 0.5 * w_ov.stream.expert_overlap + 0.5 * excess;
 +            }
-+        }
-+        const t3 = m.now();
+         }
+-        const tokens: []const u32 = if (greedy) try m.roundArgmax(rows.ids.len) else &.{};
+-        const logits: []const f32 = if (greedy) &.{} else try m.roundLogits(rows.ids.len);
+         const t3 = m.now();
 +        if (self.multi_cost.active) self.multi_cost.verified(m, rows.ids.len, t3 -| t0,
 +            !m.rd.igdrem_last_used and !m.rd.head_fast_active and R_stride == rows.ids.len and R_eff == R_stride);
 +        if (self.evict and self.diag_widths) std.debug.print("P187_VERIFY windows={d} rows={d} ns={d}\n", .{ windows.len, rows.ids.len, t3 - t0 });
 +        if (self.cycle_c8 and windows.len == 8) {
 +            for (windows) |w| w.stream.cycle.verify(rows.ids.len, t3 - t0);
 +        }
-+        defer if (self.prof) |*p| {
-+            p.send += t1 - t0;
-+            p.enqueue += m.t_enqueue;
-+            p.forward += m.t_forward;
-+            p.absorb += m.t_absorb;
-+            p.logits += t3 - t2;
-+            p.sample += m.now() - t3;
-+            p.rounds += 1;
-+            p.rows += rows.ids.len;
-+        };
-+        const V = m.vocab;
+         defer if (self.prof) |*p| {
+             p.send += t1 - t0;
+             p.enqueue += m.t_enqueue;
+@@ -719,86 +4986,1483 @@ pub const Lanes = struct {
+             p.rows += rows.ids.len;
+         };
+         const V = m.vocab;
 +        const R = R_stride;
-+        for (windows, out, 0..) |w, *o, k| {
-+            const row0 = self.built.wins[k].row;
-+            const l = self.streams.getPtr(w.stream).?;
+         for (windows, out, 0..) |w, *o, k| {
+             const row0 = self.built.wins[k].row;
+-            for (0..w.rows()) |r| o.sampled[r] = if (greedy) tokens[row0 + r] else try draw(logits[(row0 + r) * V ..][0..V], w.positions[r], w.stream.sampling);
+             const l = self.streams.getPtr(w.stream).?;
 +            var tight_rows: [16]u32 = undefined;
 +            var n_tight: usize = 0;
 +            var guaranteed_miss = false;
@@ -47703,20 +47708,20 @@ index b9a4c0e..a832574 100644
 +            if ((self.suffix_gate_en or l.was_dsml_value) and l.was_pld and w.held > 0 and w.parents == null and w.tokens.len == 0) {
 +                observePldVerify(l, self.suffix_gate_en, w.held, o.sampled);
 +            }
-+            @memcpy(o.drafts[0..w.held], l.held[0..w.held]);
-+            @memcpy(o.drafts[w.held..][0..w.tokens.len], w.tokens);
+             @memcpy(o.drafts[0..w.held], l.held[0..w.held]);
+             @memcpy(o.drafts[w.held..][0..w.tokens.len], w.tokens);
 +            if (self.multi_cost.enabled) {
 +                if (self.multi_cost.active) self.multi_cost.label(k, w, l, o.sampled);
 +                l.multi_offer.id = 0;
 +            }
-+            l.nheld = 0;
+             l.nheld = 0;
 +            l.actual_drafted = 0;
 +            l.was_pld = false;
 +            l.was_dsml = false;
 +            l.was_dsml_value = false;
 +            l.extra_draft_ms = 0.0;
 +            l.has_tree = false;
-+        }
+         }
 +        if (self.decision) |obs| try obs.observe(self, fullSampleRow, windows, out, rows.ids.len,
 +            greedy and !constrained and use_top and R == rows.ids.len and !m.rd.igdrem_last_used and !m.rd.head_fast_active);
 +        if (trace_g37) try self.g37.capture(self, fullSampleRow, verify_step, windows, out, rows.ids.len,
@@ -47727,10 +47732,12 @@ index b9a4c0e..a832574 100644
 +                m.rd.moe_budget == 0 and m.eng.wave.mass == 1 and m.eng.ring != null and !m.eng.ring.?.use_f16);
 +        if (self.parity_rows) |obs| try obs.capture(self, fullSampleRow, windows, out, rows.ids.len,
 +            !constrained and use_top and R == rows.ids.len and R_eff == R and !m.rd.igdrem_last_used and !m.rd.head_fast_active);
-+    }
-+
-+    /// The caches are positional: the next window starts at the stream's new length and writes over the rows past it.
-+    fn keepFn(ptr: *anyopaque, windows: []const be.Window, paths: []const []const u32) anyerror!void {
+     }
+ 
+     /// The caches are positional: the next window starts at the stream's new length and writes over the rows past it.
+     fn keepFn(ptr: *anyopaque, windows: []const be.Window, paths: []const []const u32) anyerror!void {
+-        _ = ptr;
+-        for (windows, paths) |_, path| {
 +        const self = of(ptr);
 +        if (self.multi_cost.active) self.multi_cost.finish(windows, paths);
 +        if (self.parity_rows) |obs| obs.committed(windows, paths);
@@ -47757,7 +47764,8 @@ index b9a4c0e..a832574 100644
 +            if (df_n > 0) try df.absorbTaps(m.eng.s, m.rd.taps, dr.taps_w, df_idx[0..df_n], df_slots[0..df_n], df_pos[0..df_n], df.swiglu_limit);
 +        };
 +        for (windows, paths, 0..) |w, path, wi| {
-+            if (path.len == 0) return error.EmptyPath;
+             if (path.len == 0) return error.EmptyPath;
+-            for (path, 0..) |r, i| if (r != i) return error.TreesNotBuilt;
 +            if (m.dr) |*dr| if (dr.dflash == null) {
 +                const l_rec = self.streams.getPtr(w.stream) orelse return error.UnknownStream;
 +                const acc_row = self.built.wins[wi].row + path[path.len - 1];
@@ -48040,19 +48048,8 @@ index b9a4c0e..a832574 100644
 +                        if (rk == 0 and step < 16) trunk_lane_at[step] = @intCast(li);
 +                    }
 +                }
-             }
--            try self.flush();
-         }
--        const t1 = m.now();
--        const rows = try self.built.build(gpa, &self.seqs, wins[0..windows.len]);
--        try m.verify(rows, self.built.absorb[0..windows.len]);
--        const t2 = m.now();
--        // every row greedy: the device's argmax (R tokens back); else the logits for the host's draws
--        var greedy = true;
--        for (windows) |w| {
--            if (w.stream.sampling) |sm| if (sm.temperature > 0) {
--                greedy = false;
--            };
++            }
++        }
 +
 +        // Stage 2 (STRICTLY 1 batched pass, N <= 4 branches, steps <= 5): expand top-4 unpopulated frontier parents!
 +        var b_par: [4]i32 = undefined;
@@ -48086,28 +48083,7 @@ index b9a4c0e..a832574 100644
 +                cur_p = nxt;
 +            }
 +            b_steps = @max(b_steps, @min(@max(ch_len, 1), block));
-         }
--        const tokens: []const u32 = if (greedy) try m.roundArgmax(rows.ids.len) else &.{};
--        const logits: []const f32 = if (greedy) &.{} else try m.roundLogits(rows.ids.len);
--        const t3 = m.now();
--        defer if (self.prof) |*p| {
--            p.send += t1 - t0;
--            p.enqueue += m.t_enqueue;
--            p.forward += m.t_forward;
--            p.absorb += m.t_absorb;
--            p.logits += t3 - t2;
--            p.sample += m.now() - t3;
--            p.rounds += 1;
--            p.rows += rows.ids.len;
--        };
--        const V = m.vocab;
--        for (windows, out, 0..) |w, *o, k| {
--            const row0 = self.built.wins[k].row;
--            for (0..w.rows()) |r| o.sampled[r] = if (greedy) tokens[row0 + r] else try draw(logits[(row0 + r) * V ..][0..V], w.positions[r], w.stream.sampling);
--            const l = self.streams.getPtr(w.stream).?;
--            @memcpy(o.drafts[0..w.held], l.held[0..w.held]);
--            @memcpy(o.drafts[w.held..][0..w.tokens.len], w.tokens);
--            l.nheld = 0;
++        }
 +        if (b_cnt > 0) {
 +            try self.runPassTree(b_tok[0..b_cnt], b_qpos[0..b_cnt], b_wpos[0..b_cnt], b_slot[0..b_cnt], b_steps, false);
 +            for (0..b_cnt) |bi| {
@@ -48126,7 +48102,7 @@ index b9a4c0e..a832574 100644
 +                    cur_p = next_p;
 +                }
 +            }
-         }
++        }
 +        for (0..n_nodes) |li| {
 +            l.held[li] = node_tok[li];
 +            l.confs[li] = node_conf[li];
@@ -48134,14 +48110,8 @@ index b9a4c0e..a832574 100644
 +        l.nheld = n_nodes;
 +        l.actual_drafted = n_nodes;
 +        l.was_pld = false;
-     }
- 
--    /// The caches are positional: the next window starts at the stream's new length and writes over the rows past it.
--    fn keepFn(ptr: *anyopaque, windows: []const be.Window, paths: []const []const u32) anyerror!void {
--        _ = ptr;
--        for (windows, paths) |_, path| {
--            if (path.len == 0) return error.EmptyPath;
--            for (path, 0..) |r, i| if (r != i) return error.TreesNotBuilt;
++    }
++
 +    fn routeMasks(self: *const Lanes, d: *const draft.Drafter, i: usize, got: usize) ?[]const u128 {
 +        // Only DSpark produces route_pick readback. DFlash returns before that staging step.
 +        if (d.dflash == null and self.evict and d.route_pick != 0 and got <= 5)
@@ -48910,11 +48880,14 @@ index b9a4c0e..a832574 100644
      fn probabilitiesFn(ptr: *anyopaque, s: *lanes.Stream, out: []f64) anyerror!bool {
          const self = of(ptr);
          const l = self.streams.getPtr(s) orelse return false;
-@@ -807,15 +6427,123 @@ pub const Lanes = struct {
+@@ -807,15 +6471,123 @@ pub const Lanes = struct {
              for (out, 0..) |*o, j| o.* = if (j < k) 1.0 else 0.0;
              return true;
          }
 -        survivals(l.confs[0..out.len], out);
+-        return true;
+-    }
+-
 +        if (l.has_tree) {
 +            return treeNodeProbabilities(l.actual_drafted, &l.held_probs, out);
 +        }
@@ -48974,9 +48947,9 @@ index b9a4c0e..a832574 100644
 +            l.multi_offer.priced = out.len;
 +            for (out, 0..) |chance, j| l.multi_offer.probs[j] = @floatCast(chance);
 +        }
-         return true;
-     }
- 
++        return true;
++    }
++
 +    // A prefix token match cannot establish that the same rows ran the decoder.
 +    // Lookup only knows the full length. Recheck the effective origin at fillOpen,
 +    // when the role cut and image count are available, before touching either rank.
@@ -49036,7 +49009,7 @@ index b9a4c0e..a832574 100644
      }
  
      /// The first extent that fits around the live streams and the kept states. Kept states give their room oldest
-@@ -833,24 +6561,36 @@ pub const Lanes = struct {
+@@ -833,24 +6605,36 @@ pub const Lanes = struct {
          defer kept.deinit(gpa);
          var rows: std.ArrayList([2]usize) = .empty;
          defer rows.deinit(gpa);
@@ -49079,7 +49052,7 @@ index b9a4c0e..a832574 100644
              noteStale(victim, "a placement needed its room (oldest first)");
              victim.stale = true;
          }
-@@ -858,7 +6598,7 @@ pub const Lanes = struct {
+@@ -858,7 +6642,7 @@ pub const Lanes = struct {
  
      /// Whether a kept state other than `except` and its shorter siblings has rows in [lo, hi); a longer one may be another conversation's.
      fn keptOver(self: *const Lanes, lo: usize, hi: usize, except: *const Snap) bool {
@@ -49088,7 +49061,7 @@ index b9a4c0e..a832574 100644
          return false;
      }
  
-@@ -870,37 +6610,143 @@ pub const Lanes = struct {
+@@ -870,37 +6654,143 @@ pub const Lanes = struct {
      }
  
      /// Kept states with rows in [lo, hi) go stale (a stream writes there), `except` aside.
@@ -49247,7 +49220,7 @@ index b9a4c0e..a832574 100644
          return sn;
      }
  
-@@ -912,13 +6758,15 @@ pub const Lanes = struct {
+@@ -912,13 +6802,15 @@ pub const Lanes = struct {
          const self = of(ptr);
          const sn: *Snap = @ptrCast(@alignCast(saved));
          const i = std.mem.indexOfScalar(*Snap, self.snaps.items, sn) orelse return;
@@ -49268,7 +49241,7 @@ index b9a4c0e..a832574 100644
      }
  
      fn releaseFn(ptr: *anyopaque, s: *lanes.Stream) void {
-@@ -932,10 +6780,268 @@ pub const Lanes = struct {
+@@ -932,10 +6824,268 @@ pub const Lanes = struct {
              self.paused = null;
          };
          const kv = self.streams.fetchRemove(s) orelse return;
@@ -49537,7 +49510,7 @@ index b9a4c0e..a832574 100644
  /// Prefix survivals: out[j] = the product of sigmoid(conf[i]) for i <= j, in float64 (libm's exp, as chooseK).
  pub fn survivals(conf: []const f32, out: []f64) void {
      var surv: f64 = 1.0;
-@@ -951,6 +7057,11 @@ fn refused(err: anyerror) void {
+@@ -951,6 +7101,11 @@ fn refused(err: anyerror) void {
      std.debug.print("{{\"follow_refused\": \"{s}\"}}\n", .{@errorName(err)});
  }
  
@@ -49549,7 +49522,7 @@ index b9a4c0e..a832574 100644
  /// A follower's verify times with Model.prof (a profile on ranks 1-3: rounds, issue and wall ns summed).
  pub var follow_prof: struct { rounds: u64 = 0, enqueue: u64 = 0, forward: u64 = 0 } = .{};
  
-@@ -963,20 +7074,28 @@ pub fn follow(gpa: std.mem.Allocator, m: *Model) !void {
+@@ -963,20 +7118,28 @@ pub fn follow(gpa: std.mem.Allocator, m: *Model) !void {
      defer for (&seqs) |*q| q.deinit(gpa);
      var win_ids: [max_streams]std.ArrayList(i32) = @splat(.empty);
      defer for (&win_ids) |*q| q.deinit(gpa);
@@ -49580,7 +49553,7 @@ index b9a4c0e..a832574 100644
          var r: Reader = .{ .b = try peer.recvSpin(buf, 20 * std.time.ns_per_ms) };
          const kind: Kind = switch (try r.int(u8)) {
              1 => .fill_begin,
-@@ -989,12 +7108,28 @@ pub fn follow(gpa: std.mem.Allocator, m: *Model) !void {
+@@ -989,12 +7152,28 @@ pub fn follow(gpa: std.mem.Allocator, m: *Model) !void {
              8 => .fill_images,
              9 => .done,
              10 => .fill_resume,
@@ -49610,7 +49583,7 @@ index b9a4c0e..a832574 100644
              m.joinAhead();
              m.fill_seq = &.{};
          }
-@@ -1012,21 +7147,41 @@ pub fn follow(gpa: std.mem.Allocator, m: *Model) !void {
+@@ -1012,21 +7191,44 @@ pub fn follow(gpa: std.mem.Allocator, m: *Model) !void {
                  slot = try r.int(u32);
                  const base = try r.int(u64);
                  if (slot >= max_streams) return error.BadSlot;
@@ -49636,10 +49609,13 @@ index b9a4c0e..a832574 100644
 +                const replay: usize = @intCast(try r.int(u64));
 +                const next_n: usize = try r.int(u32);
 +                const mode = try r.int(u8);
-+                if ((mode == 8 and !m.route_turn) or (mode > 48 and (!m.panel_turn or mode > 68)) or (mode >= 8 and !m.layer_turns)) return error.BadFrame;
++                const fair2 = mode >= 69 and mode <= 72;
++                if (!fair2 and ((mode == 8 and !m.route_turn) or (mode > 48 and (!m.panel_turn or mode > 68)) or (mode >= 8 and !m.layer_turns))) return error.BadFrame;
 +                if (!validFillChunkMax(start, n, next_n, seqs[slot].items.len, m.max_fill_rows)) return error.BadChunk;
 +                m.fill_seq = seqs[slot].items;
-+                const result = if (mode >= 8)
++                const result = if (fair2)
++                    Lanes.runFairMode(m, seqs[slot].items[0 .. start + n], start, n, replay, next_n, mode, null)
++                else if (mode >= 8)
 +                    m.layerTurn(seqs[slot].items[0 .. start + n], start, n, replay, next_n, mode - 8)
 +                else if (mode <= 1)
 +                    m.fillChunkStep(seqs[slot].items[0 .. start + n], start, n, replay, next_n, mode != 0)
@@ -49656,7 +49632,7 @@ index b9a4c0e..a832574 100644
                  for (0..nw) |k| {
                      const s: usize = try r.int(u32);
                      const base: usize = @intCast(try r.int(u64));
-@@ -1034,16 +7189,186 @@ pub fn follow(gpa: std.mem.Allocator, m: *Model) !void {
+@@ -1034,16 +7236,186 @@ pub fn follow(gpa: std.mem.Allocator, m: *Model) !void {
                      const start: usize = @intCast(try r.int(u64));
                      const absorb = try r.int(u8) != 0;
                      try r.ids(gpa, &win_ids[k]);
@@ -49845,7 +49821,7 @@ index b9a4c0e..a832574 100644
              .pass => {
                  const n = try r.int(u32);
                  const steps = try r.int(u32);
-@@ -1056,16 +7381,37 @@ pub fn follow(gpa: std.mem.Allocator, m: *Model) !void {
+@@ -1056,16 +7428,37 @@ pub fn follow(gpa: std.mem.Allocator, m: *Model) !void {
                      q0[i] = try r.int(i64);
                      slots[i] = try r.int(i64);
                  }
@@ -49884,7 +49860,7 @@ index b9a4c0e..a832574 100644
                      try spans.append(gpa, .{ .at = at, .len = n, .row = row });
                      row += n;
                  }
-@@ -1075,41 +7421,57 @@ pub fn follow(gpa: std.mem.Allocator, m: *Model) !void {
+@@ -1075,41 +7468,57 @@ pub fn follow(gpa: std.mem.Allocator, m: *Model) !void {
                  if (off != img_rows.items.len or off + piece.len > total or piece.len == 0) return error.BadFrame;
                  try img_rows.appendSlice(gpa, piece);
                  if (img_rows.items.len == total) {
@@ -49966,7 +49942,7 @@ index b9a4c0e..a832574 100644
          }
      }
  }
-@@ -1175,6 +7537,394 @@ test "greedy draws take the first largest logit" {
+@@ -1175,6 +7584,394 @@ test "greedy draws take the first largest logit" {
      try std.testing.expectEqual(@as(u32, 1), try draw(&row, 9, .{ .seed = 3, .temperature = 0 }));
  }
  
@@ -50361,7 +50337,7 @@ index b9a4c0e..a832574 100644
  test "retained histories preserve their replay and output reservations (PR #10: eight 100K histories)" {
      var m: Model = undefined;
      m.pool_cap = 1 << 20;
-@@ -1220,6 +7970,283 @@ test "a prefix two conversations share: the second one resuming it in place woul
+@@ -1220,6 +8017,283 @@ test "a prefix two conversations share: the second one resuming it in place woul
      try std.testing.expect(!ln.keptOver(later.base + later.at, later.base + 432128, &later)); // the first one's next turn stays
  }
  
@@ -50645,7 +50621,7 @@ index b9a4c0e..a832574 100644
  test "a prompt with images does not cut in between another pass's pieces" {
      var m: Model = undefined;
      m.io = std.testing.io;
-@@ -1233,3 +8260,1806 @@ test "a prompt with images does not cut in between another pass's pieces" {
+@@ -1233,3 +8307,1933 @@ test "a prompt with images does not cut in between another pass's pieces" {
      try std.testing.expectError(error.FillBusy, ln.prefillPart(&short, 1));
      try std.testing.expect(ln.paused == null and ln.fill.?.s == &long); // the pass in pieces stays as it was
  }
@@ -52129,6 +52105,133 @@ index b9a4c0e..a832574 100644
 +    try T.expectError(error.BadChunk, Lanes.runFairMode(m, seq[0..161], 0, 161, 0, 0, 3, null));
 +}
 +
++test "V14 fair_short_c8 gates only cold short C5..C8 admissions and keeps fairPeersOk untouched" {
++    const T = std.testing;
++    const gpa = T.allocator;
++    const config = @import("config.zig");
++
++    var why: config.Why = .{};
++    const m = try gpa.create(Model);
++    defer gpa.destroy(m);
++    m.cfg = try config.parse(gpa, config.test_config, &why);
++    m.w.layers = &.{};
++    m.eng.c = &m.cfg;
++    m.eng.w = &m.w;
++    m.eng.kv = null;
++    m.eng.ring = null;
++    m.eng.ring_m = null;
++    m.eng.wave = .{};
++    m.world = 2;
++    m.two = null;
++    m.bulk = null;
++    m.prof = false;
++    m.ptimer = null;
++    m.pf_chunk_rows = 2048;
++    m.max_fill_rows = 2048;
++    m.streams = 8;
++    m.pool_cap = 16384;
++    m.fast_short_admit = true;
++    m.layered_prefill_en = true;
++    m.r26_interleave = false;
++    m.warm_gap = false;
++    m.warm_tail = false;
++    m.midrange = true;
++    m.gap_short = true;
++    m.layered = .{};
++    m.fill_slot = 0;
++    m.fill_seq = &.{};
++    m.ch.spans = &.{};
++    m.rd.strict_verify = true;
++    m.rd.fp32_decode = true;
++    m.rd.dflash_taps_en = false;
++    m.dr = null;
++
++    const dummy_peer: link.Link = undefined;
++    var ln = try gpa.create(Lanes);
++    defer {
++        ln.peer = null;
++        ln.deinit();
++        gpa.destroy(ln);
++    }
++    ln.* = .{
++        .gpa = gpa,
++        .m = m,
++        .peer = dummy_peer,
++        .short_chat_cache = true,
++        .stable_replay = true,
++        .gap_short = true,
++        .midrange = true,
++        .fair_entry = true,
++        .concurrent_chunk_rows = 128,
++        .solo_short_max = 256,
++    };
++
++    var ids: [320]u32 = @splat(11);
++    const Hook = struct {
++        fn want(_: *anyopaque) bool { return true; }
++        fn run(_: *anyopaque) anyerror!void {}
++    };
++    var entrant = try lanes.Stream.init(gpa, .{ .id = "ent", .prompt = ids[0..156], .max_new = 32 });
++    defer entrant.deinit(gpa);
++    entrant.short_between = .{ .ptr = m, .wanted = Hook.want, .run = Hook.run };
++    try ln.streams.put(gpa, &entrant, .{ .slot = 0, .base = 0, .end = 2048 });
++
++    var peers: [8]lanes.Stream = undefined;
++    for (&peers) |*ps| {
++        ps.* = try lanes.Stream.init(gpa, .{ .id = "p", .prompt = ids[0..16], .max_new = 32 });
++        ps.pending = 9;
++    }
++    defer for (&peers) |*ps| ps.deinit(gpa);
++
++    const f_whole: Fill = .{ .s = &entrant, .slot = 0, .len = 156, .replay = 0, .last_end = 0, .start = 0, .resumed_at = 0 };
++    const f_odd: Fill = .{ .s = &entrant, .slot = 0, .len = 161, .replay = 0, .last_end = 160, .start = 0, .resumed_at = 0, .fine_mode = true };
++
++    for (0..4) |i| try ln.streams.put(gpa, &peers[i], .{ .slot = i + 1, .base = (i + 1) * 2048, .end = (i + 2) * 2048 });
++    try T.expect(!ln.fairPeersOk(&entrant));
++    try T.expect(!ln.coldShortFairOk(&f_whole, 156, 0, 0));
++
++    ln.fair_short_c8 = 1;
++    try T.expect(!ln.fairPeersOk(&entrant));
++    try T.expect(ln.coldShortFairOk(&f_whole, 156, 0, 0));
++    try T.expect(ln.coldShortFairOk(&f_odd, 160, 1, 0));
++    try T.expect(!ln.coldShortFairOk(&f_whole, 128, 28, 0));
++    try T.expect(!ln.coldShortFairOk(&f_whole, 156, 0, 128));
++    var f_warm = f_whole;
++    f_warm.start = 128;
++    try T.expect(!ln.coldShortFairOk(&f_warm, 156, 0, 0));
++    var f_long = f_whole;
++    f_long.len = 257;
++    try T.expect(!ln.coldShortFairOk(&f_long, 257, 0, 0));
++    var f_rep = f_whole;
++    f_rep.replay = 128;
++    try T.expect(!ln.coldShortFairOk(&f_rep, 156, 0, 0));
++    for (4..7) |i| {
++        try ln.streams.put(gpa, &peers[i], .{ .slot = i + 1, .base = (i + 1) * 2048, .end = (i + 2) * 2048 });
++        try T.expectEqual(i < 7, ln.coldShortFairOk(&f_whole, 156, 0, 0));
++    }
++    try ln.streams.put(gpa, &peers[7], .{ .slot = 8, .base = 16384, .end = 18432 });
++    try T.expect(!ln.coldShortFairOk(&f_whole, 156, 0, 0));
++    ln.fair_short_c8 = 2;
++    _ = ln.streams.remove(&peers[7]);
++    try T.expect(ln.coldShortFairOk(&f_whole, 156, 0, 0));
++    for ([_]bool{ true, false }) |w15| {
++        var cur: usize = 0;
++        const m0 = try Lanes.nextFairMode2(cur, true);
++        try T.expectEqual(@as(usize, 0), Lanes.fair_slices2[m0 - 69][0]);
++        cur = Lanes.fair_slices2[m0 - 69][1];
++        const m1 = try Lanes.nextFairMode2(cur, w15);
++        try T.expectEqual(@as(usize, 15), Lanes.fair_slices2[m1 - 69][0]);
++        cur = Lanes.fair_slices2[m1 - 69][1];
++        if (cur < 40) {
++            const m2 = try Lanes.nextFairMode2(cur, true);
++            try T.expectEqual(@as(usize, 27), Lanes.fair_slices2[m2 - 69][0]);
++            cur = Lanes.fair_slices2[m2 - 69][1];
++        }
++        try T.expectEqual(@as(usize, 40), cur);
++    }
++    try T.expectError(error.BadChunk, Lanes.nextFairMode2(0, false));
++}
++
 +test "W10 tool_floor retains backed plain encoder replayFloor checkpoints across Think and NoThink 768..8192 without >2K decoder shadow" {
 +    const T = std.testing;
 +    const gpa = T.allocator;
@@ -53378,11 +53481,11 @@ index 0000000..b3df180
 +    }
 +}
 diff --git a/zig/src/families/dsv41/model.zig b/zig/src/families/dsv41/model.zig
-index 8ffb29e..4e87c4a 100644
+index 8ffb29e..7338ad3 100644
 --- a/zig/src/families/dsv41/model.zig
 +++ b/zig/src/families/dsv41/model.zig
 @@ -1,3 +1,15 @@
-+// BeastLlama 1214 c66a. Modified by Random Llama Software, LLC, 2026-12-22. See NOTICE. Updated for c81b (v1.1), 2026-12-23.
++// BeastLlama 1214 c66a. Modified by Random Llama Software, LLC, 2026-12-22. See NOTICE. Updated for c81b (v1.1), 2026-12-23. Updated for v1.4, 2026-12-26.
 +// SPDX-License-Identifier: Apache-2.0
 +// Copyright 2026 Jay Leaton (https://x.com/jayleaton)
 +// Copyright 2026 TensorFold contributors
@@ -55700,7 +55803,7 @@ index 8ffb29e..4e87c4a 100644
      fn loadVisionBias(m: *Model, path: []const u8) !void {
          const core = @import("core");
          var f = try core.safetensors.File.open(m.gpa, m.io, path);
-@@ -537,96 +2395,618 @@ pub const Model = struct {
+@@ -537,96 +2395,628 @@ pub const Model = struct {
  
      /// The filling prompt's image spans (absolute positions, in order) and their rows bf16 [tokens, hidden] from the
      /// host, after fillBegin and before its chunks.
@@ -55975,6 +56078,10 @@ index 8ffb29e..4e87c4a 100644
 +        from8,
 +        mid20,
 +        from32,
++        c8_0_15,
++        c8_15_27,
++        c8_15_40,
++        c8_27_40,
 +
 +        fn bounds(part: LayerPart, count: usize) [2]usize {
 +            return switch (part) {
@@ -55987,6 +56094,10 @@ index 8ffb29e..4e87c4a 100644
 +                .from8 => .{ 8, count },
 +                .mid20 => .{ count / 2, 32 },
 +                .from32 => .{ 32, count },
++                .c8_0_15 => .{ 0, 15 },
++                .c8_15_27 => .{ 15, 27 },
++                .c8_15_40 => .{ 15, count },
++                .c8_27_40 => .{ 27, count },
 +            };
 +        }
 +    };
@@ -56076,9 +56187,11 @@ index 8ffb29e..4e87c4a 100644
 +    pub fn fairLayers(m: *Model, seq: []const i32, start: usize, n: usize, replay: usize, next_n: usize, lo: usize, hi: usize) !LayeredStatus {
 +        if (m.eng.c.layers != 40 or replay > start or n <= 64 or n > 256) return error.BadChunk;
 +        const part: LayerPart = switch (lo) {
-+            0 => .enc_first,
++            0 => if (hi == 15) .c8_0_15 else .enc_first,
 +            8 => if (hi == 20) .mid8 else .from8,
++            15 => if (hi == 27) .c8_15_27 else .c8_15_40,
 +            20 => if (hi == 32) .mid20 else .last,
++            27 => .c8_27_40,
 +            32 => .from32,
 +            else => return error.BadChunk,
 +        };
@@ -56251,8 +56364,8 @@ index 8ffb29e..4e87c4a 100644
          const image_id: i64 = if (c.image_token) |t| t else 0;
          for (0..n) |j| m.ids64[j] = if (seq[start + j] < 0) image_id else seq[start + j];
 -        var shared: prompt.Shared = .{};
-+        const resuming = if (stop != null) m.layered.active else part != .whole and part != .first and part != .enc_first;
-+        const yielding = if (stop) |hi| hi < c.layers else part == .first or part == .enc_first or part == .mid8 or part == .mid20;
++        const resuming = if (stop != null) m.layered.active else part != .whole and part != .first and part != .enc_first and part != .c8_0_15;
++        const yielding = if (stop) |hi| hi < c.layers else part == .first or part == .enc_first or part == .mid8 or part == .mid20 or part == .c8_0_15 or part == .c8_15_27;
 +        const bounds = if (stop) |hi| [2]usize{ if (resuming) m.layered.next_li else 0, hi } else part.bounds(c.layers);
 +        var shared: prompt.Shared = if (resuming) m.layered.shared[0] else .{};
 +        if (resuming) m.layered.active = false;
@@ -56361,7 +56474,7 @@ index 8ffb29e..4e87c4a 100644
                  floor = replay;
                  kv_done = li;
              }
-@@ -637,61 +3017,1728 @@ pub const Model = struct {
+@@ -637,61 +3027,1728 @@ pub const Model = struct {
                      ahead = null;
                  }
                  if (eh.ahead_err) |err| return err;
@@ -58120,7 +58233,7 @@ index 8ffb29e..4e87c4a 100644
      }
  
      /// The prompt's logits (its last row's, the ranks' columns in rank order) after a fill's last chunk.
-@@ -704,12 +4751,95 @@ pub const Model = struct {
+@@ -704,12 +4761,95 @@ pub const Model = struct {
      /// eager absorb: rows past the ones the round keeps sit where the drafter never reads, and the next window
      /// overwrites them). absorb[i]: window i's stream drafts.
      pub fn verify(m: *Model, rows: round.Rows, absorb: []const bool) !void {
@@ -58218,7 +58331,7 @@ index 8ffb29e..4e87c4a 100644
              try m.stream.synchronize();
              m.t_forward = m.now() - t0;
              if (m.timer) |t| try t.finish();
-@@ -718,28 +4848,105 @@ pub const Model = struct {
+@@ -718,28 +4858,105 @@ pub const Model = struct {
                  const d = m.ctx.d;
                  try d.check(d.api.cuMemcpyDtoH_v2(&h, m.rd.clk, h.len * 8), "cuMemcpyDtoH");
                  const n = @min(h[0], round.Round.max_clocks);
@@ -58334,7 +58447,7 @@ index 8ffb29e..4e87c4a 100644
      }
  
      /// The rounds' GPU clocks (a profile): the forward's start and each stretch's ends, for its gaps.
-@@ -756,12 +4963,115 @@ pub const Model = struct {
+@@ -756,12 +4973,115 @@ pub const Model = struct {
          const t = try m.gpa.create(round.PhaseTimer);
          errdefer m.gpa.destroy(t);
          t.* = try round.PhaseTimer.init(m.gpa, m.ctx.d);
@@ -58451,7 +58564,7 @@ index 8ffb29e..4e87c4a 100644
      }
  
      /// The monotonic clock (ns).
-@@ -771,17 +5081,63 @@ pub const Model = struct {
+@@ -771,17 +5091,63 @@ pub const Model = struct {
  
      /// The round's logits, R rows of the vocabulary, on the host (after verify).
      /// The round's greedy tokens, R rows (the device's argmax of the round's logits, as sampling.argmax), on the host.
@@ -58515,7 +58628,7 @@ index 8ffb29e..4e87c4a 100644
          try d.check(d.api.cuMemcpyDtoH_v2(m.logits.ptr, m.rd.logits, R * m.vocab * 4), "cuMemcpyDtoH");
          return m.logits[0 .. R * m.vocab];
      }
-@@ -797,10 +5153,584 @@ pub const Model = struct {
+@@ -797,10 +5163,584 @@ pub const Model = struct {
      /// The drafter's batched pass for N streams: each one's pending token at position q0 in its slot (its rings hold
      /// its positions below q0), `steps` drafts each (the drafter's drafts and confidences on the host).
      pub fn pass(m: *Model, tokens: []const i64, q0: []const i64, slots: []const i64, steps: usize) !void {
