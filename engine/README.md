@@ -2,7 +2,9 @@
 
 One NVIDIA DGX Spark (GB10) can build the Linux ARM64 API server and TP=2 worker. Only the tokenizer is needed from the checkpoint. The build runs offline without starting a service or benchmark. See the [top-level recipe](../README.md) for external assets, two-machine setup and serving settings.
 
-The v1.4 source changes are confined to `lanes.zig` and `model.zig` in `zig/src/families/dsv41/`. With `TF_DS_V14_FAIR_SHORT_C8=2`, four to seven active peers can take up to two decode turns during an eligible short prompt's prefill. The streaming parser and CUDA inputs are unchanged from v1.3.
+The short-prompt scheduler in `lanes.zig` and `model.zig` lets four to seven active streams take up to two decode turns while another short prompt enters prefill. Set `TF_DS_V14_FAIR_SHORT_C8=2` on both ranks to use it. The streaming parser and CUDA inputs are unchanged from v1.3.
+
+DeepSeek sampling supports `top_k` from 1 through 64. Use 0 for the full vocabulary. With positive temperature, values above 64 return HTTP 400 before the response stream opens or the request reaches the GPU. Greedy decoding ignores `top_k`. The nucleus sampler also handles the case where floating-point rounding leaves the sum just below `top_p` after the last candidate.
 
 ## Prepare the source
 
@@ -41,18 +43,18 @@ The [build script](build.sh) verifies the tokenizer and sources, prepares the CU
 
 ## Compare the build
 
-The v1.4 release build passed 620 host tests, six tokenizer checks and all ten build steps. The command above checks your executables against your local manifest. Compare it with the release digests below.
+The v1.4 release build passed 621 host tests, six tokenizer checks and all ten build steps. The command above checks your executables against your local manifest. Compare it with the release digests below.
 
 | SHA-256 scope | Digest |
 | --- | --- |
 | Selected upstream source inventory | `662bbd779ba7e39f2038bd59349c1942fc0daed7a54df5bb6bc7e535e35df8e2` |
-| [Patched source inventory](source.sha256) | `33940be2ad942c10cc38a9252b0a776039dd12d5876a688e1cc2bf2db8121fae` |
-| `beastllama-v14.patch` | `3e338b40e8ca45d5ab2b5a894f599f6a4086cf1c6c65e0178d2c9cabefa770dd` |
+| [Patched source inventory](source.sha256) | `dfa6e8585da332714ee30fb198815fc678f986b134158b55abf5278f9a1bb50d` |
+| `beastllama-v14.patch` | `b7885154e00be58f414006a66f46fd3c659b3ab197c326c8cf350a21170a4901` |
 | [Six CUDA inputs](cuda.sha256) | `4ef9868a74665d9e166f01ed1279b1350db10c4b1d1c8d1742c007b3b11026bf` |
 | [40 fatbins](fatbins.sha256) | `7df477bed4d2bca240f90d22c720bfe9aa34b5f6df845174bf64dd0ef12f8a66` |
-| `tensorfold-native` | `407075fd1fbb9aace0d66f864374b97c851343f8cb4c230038d188c48c16b730` |
-| `tf-dsv41-lanes` | `66df6ccb800f2f99d9e64555a762c95e23a667c22ab159548556f69629d9781b` |
-| `beastllama-1214-linux-arm64-v1.4.tar.gz` | `149f76404e5c57d942334b40da5ba95d8ffd18ff1aed0ae7e356f56b8ade96af` |
+| `tensorfold-native` | `bac5816a94ad3c641efad1b89b256c498c2ae2ee8527f8a6fcc359d860547bee` |
+| `tf-dsv41-lanes` | `6b6d670f70735120e3105017e442384b9bd90ad04c0b8f811fbe96b17615c1cb` |
+| `beastllama-1214-linux-arm64-v1.4.tar.gz` | `c9477f1aa60f82ccc386d15b27681190d767d2179a42132fe50bf8e4a41ff6c2` |
 
 ### CUDA inputs and reproducibility
 

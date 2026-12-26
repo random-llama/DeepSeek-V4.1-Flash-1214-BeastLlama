@@ -18569,11 +18569,11 @@ index 0000000..5f55417
 +
 +pub fn event(_: *anyopaque, _: api.Id, _: *const api.Event) void {}
 diff --git a/zig/src/core/engine_api.zig b/zig/src/core/engine_api.zig
-index d9d7406..9962f8c 100644
+index d9d7406..37fa6f2 100644
 --- a/zig/src/core/engine_api.zig
 +++ b/zig/src/core/engine_api.zig
 @@ -1,3 +1,4 @@
-+// BeastLlama 1214 c66a. Modified by Random Llama Software, LLC, 2026-12-22. See NOTICE.
++// BeastLlama 1214 c66a. Modified by Random Llama Software, LLC, 2026-12-22. See NOTICE. Updated for v1.4 sampling, 2026-12-26.
  //! The engine a server drives (``Engine``), and ``LaneHost``: the lane core served on one thread, rounds left to it.
  const std = @import("std");
  const lanes = @import("lanes");
@@ -18654,7 +18654,7 @@ index d9d7406..9962f8c 100644
  };
  
  pub const Reason = enum { stop, length, cancelled, failed };
-@@ -128,12 +150,15 @@ pub const Info = struct {
+@@ -128,12 +150,17 @@ pub const Info = struct {
      lanes: u32 = 1,
      /// Prompt plus reply tokens one request may use (0: no limit).
      context_window: u32 = 0,
@@ -18667,10 +18667,12 @@ index d9d7406..9962f8c 100644
      loop_guard: bool = false,
      structures: bool = false,
 +    json_target: bool = false, // target hooks only; Server must still qualify its tokenizer
++    /// Largest positive top_k the backend's sampler supports (0: no fixed cap).
++    max_top_k: u32 = 0,
      /// Prompt rows a prefill chunk at most, for the server's chunk starts (0: the engine cuts prompts itself).
      prefill_step: u32 = 0,
      /// A line the server prints once at startup (the engine's memory plan); empty: none.
-@@ -194,6 +219,8 @@ pub const Status = struct {
+@@ -194,6 +221,8 @@ pub const Status = struct {
      prefill_tokens_per_second: f64 = 0,
      /// Requests that gave a lane up to a later one; null when the engine does not count them.
      preemptions: ?u64 = null,
@@ -18679,7 +18681,7 @@ index d9d7406..9962f8c 100644
      warming: bool = false,
      /// Live streams written to the caller's buffer: tokens each holds.
      streams: usize = 0,
-@@ -219,6 +246,7 @@ pub const Engine = struct {
+@@ -219,6 +248,7 @@ pub const Engine = struct {
          keepalive: ?*const fn (ctx: *anyopaque) ?keepalive.Target = null,
          /// One logit per label, and the vocabulary logsumexp. Null until a family scores decisions.
          score: ?*const fn (ctx: *anyopaque, prompt: []const u32, labels: []const u32, logits: []f64) error{Failed}!f64 = null,
@@ -18687,7 +18689,7 @@ index d9d7406..9962f8c 100644
      };
  
      pub fn info(e: Engine) Info {
-@@ -247,6 +275,10 @@ pub const Engine = struct {
+@@ -247,6 +277,10 @@ pub const Engine = struct {
          const f = e.vtable.score orelse return error.Unsupported;
          return f(e.ctx, prompt, labels, logits);
      }
@@ -59214,11 +59216,11 @@ index 8ffb29e..7338ad3 100644
 +    try std.testing.expect(!restoredLayerRows(512, 512, 512 + chunk_rows + 1, 512));
 +}
 diff --git a/zig/src/families/dsv41/native.zig b/zig/src/families/dsv41/native.zig
-index 27a4f90..adce3fe 100644
+index 27a4f90..a31459a 100644
 --- a/zig/src/families/dsv41/native.zig
 +++ b/zig/src/families/dsv41/native.zig
 @@ -1,3 +1,4 @@
-+// BeastLlama 1214 c66a. Modified by Random Llama Software, LLC, 2026-12-22. See NOTICE.
++// BeastLlama 1214 c66a. Modified by Random Llama Software, LLC, 2026-12-22. See NOTICE. Updated for v1.4 sampling, 2026-12-26.
  //! DeepSeek-V4.1-Flash behind the native CUDA family interface, tensor parallel over two GPUs: the server's process is
  //! rank 0 (the lane core over lanes.zig's Backend on model.zig), rank 1 is `tf-dsv41-lanes` following it on the other
  //! node (the same model directory, rank cache, kit, pool and port). The ranks link over TCP and NCCL; the inputs
@@ -59334,7 +59336,7 @@ index 27a4f90..adce3fe 100644
      st.lanes.deinit(); // rank 1 hears done
      if (st.vision) |v| v.close();
      st.m.close();
-@@ -177,11 +195,23 @@ pub fn explain(_: ?*anyopaque, err: anyerror) ?[]const u8 {
+@@ -177,11 +195,24 @@ pub fn explain(_: ?*anyopaque, err: anyerror) ?[]const u8 {
          error.NoRankCache => "set TF_DS_RANK_CACHE to the lane's per-rank weight files",
          error.NoKit => "set TF_DS_KIT to the kernel kit (cubins/, the RoPE tables, engram.json)",
          error.NoFreeSlot => "this engine serves TF_DS_STREAMS streams at once (default 4): --parallel at most that",
@@ -59345,6 +59347,7 @@ index 27a4f90..adce3fe 100644
 +        error.BadPoolCapacity => "TF_DS_POOL_TOKENS must fit the supported pool, be 2048-aligned and at least --context; worker --pool/--context must match",
          error.ContextFull => "the streams' prompts and budgets fill the context's pool: lower max_tokens, or retry when a stream ends",
          error.PromptTooLong => "the prompt and its max_tokens do not fit the context window",
++        error.TooManyCandidates => "sampling supports top_k from 0 through 64 (use 0 for full vocabulary or temperature 0 for greedy)",
 +        error.EngramRankFault => "an Engram row read failed on one rank; the broken pair exits75 for recovery",
 +        error.NoPairWatch => "the required TP peer-failure watcher could not be armed",
          error.NoVisionKit => "this checkpoint reads images: its kit (TF_DS_KIT) needs vision/torch_fmha_sm120.cubin and vision/gate_bias_vl.safetensors",
@@ -59360,7 +59363,7 @@ index 27a4f90..adce3fe 100644
          else => null,
      };
  }
-@@ -191,3 +221,15 @@ test "refusals name what to set" {
+@@ -191,3 +222,15 @@ test "refusals name what to set" {
      try std.testing.expect(std.mem.indexOf(u8, explain(null, error.NoFreeSlot).?, "TF_DS_STREAMS") != null);
      try std.testing.expectEqual(@as(?[]const u8, null), explain(null, error.OutOfMemory));
  }
@@ -74281,11 +74284,11 @@ index 607b843..215ca5a 100644
 +    }
 +}
 diff --git a/zig/src/families/dsv41/sampling.zig b/zig/src/families/dsv41/sampling.zig
-index 3a8c450..77c3554 100644
+index 3a8c450..749085e 100644
 --- a/zig/src/families/dsv41/sampling.zig
 +++ b/zig/src/families/dsv41/sampling.zig
 @@ -1,3 +1,4 @@
-+// BeastLlama 1214 c66a. Modified by Random Llama Software, LLC, 2026-12-22. See NOTICE.
++// BeastLlama 1214 c66a. Modified by Random Llama Software, LLC, 2026-12-22. See NOTICE. Updated for v1.4 sampling, 2026-12-26.
  //! The served target sampler of a decode or verify row (tensorfold.cuda.sampling.sample_rows with
  //! exact_sampling.choose_rows): temperature 0 takes the row's argmax (the first of equal values). Otherwise, with top_k
  //! > 0, the row's top_k + MARGIN largest logits (torch.topk's set; of equal values the lower ids) ordered by value, then
@@ -74358,7 +74361,7 @@ index 3a8c450..77c3554 100644
  }
  
  /// numpy's pairwise sum of a contiguous float64 row (umath pairwise_sum, under its 128-element block).
-@@ -97,10 +150,252 @@ pub fn argmax(row: []const f32) usize {
+@@ -97,15 +150,259 @@ pub fn argmax(row: []const f32) usize {
      return best;
  }
  
@@ -74383,7 +74386,7 @@ index 3a8c450..77c3554 100644
 +
 +/// Gathered K6 pairs only. Return null whenever a missing token
 +/// could change either the nucleus or the keyed winner.
-+pub fn sampleTopPairsCertified(pairs: []const f32, world: usize, R: usize, row: usize, position: u64, s: Sampling, shard_n: usize) error{ TooManyCandidates, NotPortedYet }!?i64 {
++pub fn sampleTopPairsCertified(pairs: []const f32, world: usize, R: usize, row: usize, position: u64, s: Sampling, shard_n: usize) error{ TooManyCandidates, NotPortedYet, EmptySample }!?i64 {
 +    if (s.temperature <= 0) return @intCast(argmaxTopPairs(pairs, world, R, row));
 +    if (s.top_k > 0) return try sampleTopPairs(pairs, world, R, row, position, s);
 +    if (s.top_p==1) return null;
@@ -74480,8 +74483,8 @@ index 3a8c450..77c3554 100644
 +pub fn sampleTopPairs(pairs: []const f32, world: usize, R: usize, row: usize, position: u64, s: Sampling) !i64 {
 +    if (s.temperature <= 0) return @intCast(argmaxTopPairs(pairs, world, R, row));
 +    if (s.top_k == 0) return (try sampleTopPairsCertified(pairs, world, R, row, position, s, 64640)) orelse return error.NotPortedYet;
-+    const count = s.top_k + margin;
-+    if (count > max_candidates) return error.TooManyCandidates;
++    if (s.top_k > max_candidates) return error.TooManyCandidates;
++    const count = @min(max_candidates, s.top_k + margin);
 +    var values: [max_candidates]f32 = undefined;
 +    var ids: [max_candidates]i64 = undefined;
 +    var width: usize = 0;
@@ -74503,6 +74506,7 @@ index 3a8c450..77c3554 100644
 +            if (width < count) width += 1;
 +        }
 +    }
++    if (width == 0) return error.EmptySample;
 +    const k = @max(1, @min(s.top_k, width));
 +    const t = @max(s.temperature, 1e-6);
 +    var scaled: [max_candidates]f64 = undefined;
@@ -74525,7 +74529,7 @@ index 3a8c450..77c3554 100644
 +            acc += probs[j];
 +            if (acc < s.top_p) below += 1;
 +        }
-+        const keep = below + 1;
++        const keep = @min(k, below + 1);
 +        for (keep..k) |j| score[j] = -std.math.inf(f64);
 +    }
 +    if (s.min_p > 0.0) {
@@ -74545,6 +74549,8 @@ index 3a8c450..77c3554 100644
  pub fn sampleRow(row: []const f32, position: u64, s: Sampling) !i64 {
      if (s.temperature <= 0) return @intCast(argmax(row));
 -    if (s.top_k == 0) return error.NotPortedYet; // the nucleus path (top_k off: a model setting only top_p)
+-    const count = @min(row.len, s.top_k + margin);
+-    if (count > max_candidates) return error.TooManyCandidates;
 +    if (s.top_k == 0) {
 +        if(s.temperature==1 and s.top_p==1 and s.min_p==0)return unfiltered47(row,position,s.seed);
 +        const t = @max(s.temperature, 1e-6);
@@ -74609,10 +74615,16 @@ index 3a8c450..77c3554 100644
 +        }
 +        return best_id;
 +    }
-     const count = @min(row.len, s.top_k + margin);
-     if (count > max_candidates) return error.TooManyCandidates;
++    if (s.top_k > max_candidates) return error.TooManyCandidates;
++    const count = @min(row.len, @min(max_candidates, s.top_k + margin));
      var values: [max_candidates]f32 = undefined;
-@@ -113,8 +408,8 @@ pub fn sampleRow(row: []const f32, position: u64, s: Sampling) !i64 {
+     var ids: [max_candidates]i64 = undefined;
+     const width = topCandidates(row, count, &values, &ids);
++    if (width == 0) return error.EmptySample;
+     // choose_rows on the candidates (already in lexsort's order)
+     const k = @max(1, @min(s.top_k, width));
+     const t = @max(s.temperature, 1e-6);
+@@ -113,8 +410,8 @@ pub fn sampleRow(row: []const f32, position: u64, s: Sampling) !i64 {
      var score: [max_candidates]f64 = undefined;
      for (0..k) |j| {
          scaled[j] = @as(f64, values[j]) / t;
@@ -74623,7 +74635,16 @@ index 3a8c450..77c3554 100644
      }
      if (0.0 < s.top_p and s.top_p < 1.0) {
          var mx = scaled[0];
-@@ -168,3 +463,44 @@ test "top candidates by value, then id" {
+@@ -129,7 +426,7 @@ pub fn sampleRow(row: []const f32, position: u64, s: Sampling) !i64 {
+             acc += probs[j];
+             if (acc < s.top_p) below += 1;
+         }
+-        const keep = below + 1;
++        const keep = @min(k, below + 1);
+         for (keep..k) |j| score[j] = -std.math.inf(f64);
+     }
+     if (s.min_p > 0.0) {
+@@ -168,3 +465,106 @@ test "top candidates by value, then id" {
      try std.testing.expectEqualSlices(i64, &.{ 1, 3, 5, 2 }, &ids);
      try std.testing.expectEqualSlices(f32, &.{ 5, 5, 5, 3 }, &v);
  }
@@ -74667,6 +74688,68 @@ index 3a8c450..77c3554 100644
 +    var bad:[256]f32=undefined;
 +    for (0..128) |j| {bad[j*2]=0;bad[j*2+1]=@bitCast(@as(u32,0x7fffffff));}
 +    try std.testing.expect((try sampleTopPairsCertified(&bad,2,1,0,0,s,64640))==null);
++}
++
++test "top_k 57..64 exact support, one-rank cutoff ties, EmptySample, and top_p rounding clamp" {
++    const a = std.testing.allocator;
++    const shard: usize = 64640;
++    const row = try a.alloc(f32, shard * 2);
++    defer a.free(row);
++    var pairs: [256]f32 = undefined;
++    const fillPairs = struct {
++        fn run(r: []const f32, out: *[256]f32) void {
++            for (0..2) |rk| {
++                var vals: [64]f32 = undefined;
++                var ids: [64]i64 = undefined;
++                const n = topCandidates(r[rk * shard ..][0..shard], 64, &vals, &ids);
++                for (0..64) |j| {
++                    out[rk * 128 + 2 * j] = if (j < n) vals[j] else -std.math.inf(f32);
++                    out[rk * 128 + 2 * j + 1] = @bitCast(if (j < n) @as(u32, @intCast(rk * shard + @as(usize, @intCast(ids[j])))) else @as(u32, 0x7fffffff));
++                }
++            }
++        }
++    }.run;
++    // Case 1: all 64 winners on rank 0 with a cutoff tie spanning ranks 61..70 (IDs 700..709)
++    @memset(row, -100.0);
++    for (0..60) |i| row[10 + i * 10] = 10.0 - @as(f32, @floatFromInt(i)) * 0.1;
++    for (0..10) |i| row[700 + i] = 3.0;
++    for (0..64) |i| row[shard + i] = 2.0 - @as(f32, @floatFromInt(i)) * 0.01;
++    fillPairs(row, &pairs);
++    for ([_]usize{ 57, 58, 59, 60, 61, 62, 63, 64 }) |k| {
++        for ([_]u64{ 1, 17, 42, 999 }) |seed| {
++            const s: Sampling = .{ .seed = seed, .temperature = 1.0, .top_k = k, .top_p = 1.0 };
++            const r_row = try sampleRow(row, 17, s);
++            const r_pairs = try sampleTopPairs(&pairs, 2, 1, 0, 17, s);
++            const r_cert = (try sampleTopPairsCertified(&pairs, 2, 1, 0, 17, s, shard)).?;
++            try std.testing.expectEqual(r_row, r_pairs);
++            try std.testing.expectEqual(r_row, r_cert);
++            try std.testing.expect(r_row < 704);
++        }
++    }
++    // Case 2: >64 rejected, greedy preserved, empty width fails closed with EmptySample
++    const s65: Sampling = .{ .seed = 42, .temperature = 1.0, .top_k = 65, .top_p = 0.95 };
++    try std.testing.expectError(error.TooManyCandidates, sampleRow(row, 17, s65));
++    try std.testing.expectError(error.TooManyCandidates, sampleTopPairs(&pairs, 2, 1, 0, 17, s65));
++    try std.testing.expectError(error.TooManyCandidates, sampleTopPairsCertified(&pairs, 2, 1, 0, 17, s65, shard));
++    const g65: Sampling = .{ .seed = 42, .temperature = 0.0, .top_k = 65 };
++    try std.testing.expectEqual(@as(i64, 10), try sampleRow(row, 17, g65));
++    try std.testing.expectEqual(@as(i64, 10), try sampleTopPairs(&pairs, 2, 1, 0, 17, g65));
++    var empty_pairs: [256]f32 = undefined;
++    for (0..128) |j| {
++        empty_pairs[2 * j] = -std.math.inf(f32);
++        empty_pairs[2 * j + 1] = @bitCast(@as(u32, 0x7fffffff));
++    }
++    const s1: Sampling = .{ .seed = 1, .temperature = 1.0, .top_k = 1 };
++    try std.testing.expectError(error.EmptySample, sampleTopPairs(&empty_pairs, 2, 1, 0, 0, s1));
++    try std.testing.expectError(error.EmptySample, sampleTopPairsCertified(&empty_pairs, 2, 1, 0, 0, s1, shard));
++    try std.testing.expectError(error.EmptySample, sampleRow(&.{}, 0, s1));
++    // Case 3: top_p rounding witness (acc < top_p after all k candidates)
++    @memset(row, -100.0);
++    row[10] = 20.0;
++    for (1..20) |j| row[if (j % 2 == 0) 10 + j else shard + 10 + j] = -5.0;
++    fillPairs(row, &pairs);
++    const sp: Sampling = .{ .seed = 42, .temperature = 1.0, .top_k = 20, .top_p = 0.999999999999999 };
++    try std.testing.expectEqual(try sampleRow(row, 17, sp), try sampleTopPairs(&pairs, 2, 1, 0, 17, sp));
 +}
 diff --git a/zig/src/families/dsv41/shard.zig b/zig/src/families/dsv41/shard.zig
 new file mode 100644
@@ -79887,11 +79970,11 @@ index df613e4..ddc3fea 100644
 +    try std.testing.expectError(error.InvalidRankOverlay, Overlay.open(a, io, empty_path, &base_ix));
  }
 diff --git a/zig/src/native/cuda.zig b/zig/src/native/cuda.zig
-index a6eae70..70ef2ca 100644
+index a6eae70..ae93f26 100644
 --- a/zig/src/native/cuda.zig
 +++ b/zig/src/native/cuda.zig
 @@ -1,3 +1,4 @@
-+// BeastLlama 1214 c66a. Modified by Random Llama Software, LLC, 2026-12-22. See NOTICE.
++// BeastLlama 1214 c66a. Modified by Random Llama Software, LLC, 2026-12-22. See NOTICE. Updated for v1.4 sampling, 2026-12-26.
  //! CUDA family registration, device setup, memory admission and the native lane host.
  const std = @import("std");
  const cuda = @import("cuda");
@@ -79973,7 +80056,7 @@ index a6eae70..70ef2ca 100644
      }
  };
  
-@@ -385,17 +416,24 @@ fn openWith(comptime F: type, a: Allocator, gpa: Allocator, io: std.Io, o: api.O
+@@ -385,21 +416,33 @@ fn openWith(comptime F: type, a: Allocator, gpa: Allocator, io: std.Io, o: api.O
          capability, device, name, if (after.unified) ", memory shared with the host" else "", toGib(model), streams, if (streams == 1) "" else "s", toGib(loaded.stream_bytes), window, toGib(room), toGib(after.reserve), F.prompt_rows, if (segments > 1) try std.fmt.allocPrint(a, ", {d} staggered segments a call", .{segments}) else "",
      });
      errdefer gpa.free(h.startup);
@@ -79997,11 +80080,29 @@ index a6eae70..70ef2ca 100644
      // the family cuts its own prompt grid from position 0, as `tensorfold run` does: prefill_step 0
      const vision: ?api.Vision = if (@hasField(@TypeOf(loaded), "vision")) loaded.vision else null;
 -    try h.serve(io, loaded.facts, loaded.rows, .{ .lanes = streams, .context_window = @intCast(window), .startup = h.startup, .efforts = familyEfforts(F), .vision = vision }, .{ .ctx = loaded.ctx, .text = F.explain });
-+    try h.serve(io, loaded.facts, loaded.rows, .{ .lanes = streams, .context_window = @intCast(window), .pool_tokens = if (@hasField(@TypeOf(loaded), "pool_tokens")) loaded.pool_tokens else 0, .startup = h.startup, .efforts = familyEfforts(F), .vision = vision, .call_gates = true }, .{ .ctx = loaded.ctx, .text = F.explain });
++    try h.serve(io, loaded.facts, loaded.rows, .{ .lanes = streams, .context_window = @intCast(window), .pool_tokens = if (@hasField(@TypeOf(loaded), "pool_tokens")) loaded.pool_tokens else 0, .startup = h.startup, .efforts = familyEfforts(F), .vision = vision, .call_gates = true, .max_top_k = familyMaxTopK(F) }, .{ .ctx = loaded.ctx, .text = F.explain });
      opened = true;
      return .{ .engine = h.host.engine(), .close = Host.close, .ctx = h };
  }
-@@ -453,6 +491,43 @@ test "context windows: the family default inside the model's, 0 for the model's,
+ 
++/// Largest positive top_k a CUDA family's sampler supports (0: no fixed cap).
++fn familyMaxTopK(comptime F: type) u32 {
++    return if (F == dsv41.native) dsv41.sampling.max_candidates else 0;
++}
++
+ /// A family's reasoning efforts as numbers its chat template takes (F.efforts: name and value), else none.
+ fn familyEfforts(comptime F: type) []const api.Effort {
+     if (!@hasDecl(F, "efforts")) return &.{};
+@@ -433,6 +476,8 @@ test "chip classes name the compute capability as gate entries do" {
+ test "every registered family is listed for capabilities" {
+     try std.testing.expectEqual(@as(usize, registry.len), families.len);
+     try std.testing.expectEqualStrings("nemotron_h", families[0].model_type);
++    try std.testing.expectEqual(@as(u32, 0), familyMaxTopK(nemotron.native));
++    try std.testing.expectEqual(@as(u32, 64), familyMaxTopK(dsv41.native));
+ }
+ 
+ test "variables: unset or empty means the default, anything but a whole number is refused" {
+@@ -453,6 +498,43 @@ test "context windows: the family default inside the model's, 0 for the model's,
      try std.testing.expectError(error.NoNative, contextWindow(0, 0, 16384));
  }
  
@@ -80045,7 +80146,7 @@ index a6eae70..70ef2ca 100644
  test "a cancel during a long prompt stops it, and the next request's reply is unchanged (#291)" {
      const gpa = std.testing.allocator;
      var target: lanes.fake.Fake = .{ .gpa = gpa, .prefill_chunks = 10 };
-@@ -529,3 +604,59 @@ test "a cancel during a long prompt stops it, and the next request's reply is un
+@@ -529,3 +611,59 @@ test "a cancel during a long prompt stops it, and the next request's reply is un
      }
      try std.testing.expectEqual(@as(usize, 40), restored.tokens.items.len);
  }
@@ -83487,11 +83588,11 @@ index cef3e6c..be57f82 100644
      const srv = server_mod.Server.init(gpa, io, s.engine, s.text, config, if (store.enabled()) &store else null) catch {
          std.debug.print("tensorfold: the server could not start\n", .{});
 diff --git a/zig/src/server/server.zig b/zig/src/server/server.zig
-index 29a5382..7039731 100644
+index 29a5382..f54c0a5 100644
 --- a/zig/src/server/server.zig
 +++ b/zig/src/server/server.zig
 @@ -1,3 +1,4 @@
-+// BeastLlama 1214 c66a. Modified by Random Llama Software, LLC, 2026-12-22. See NOTICE.
++// BeastLlama 1214 c66a. Modified by Random Llama Software, LLC, 2026-12-22. See NOTICE. Updated for v1.4 sampling, 2026-12-26.
  //! The server: one engine and tokenizer behind the HTTP routes, one thread a connection.
  const std = @import("std");
  const api = @import("engine_api");
@@ -83572,7 +83673,33 @@ index 29a5382..7039731 100644
          for (srv.effort_values) |v| if (std.mem.eql(u8, v.name, e)) return v.value;
          return null;
      }
-@@ -159,7 +186,7 @@ pub const Server = struct {
+@@ -143,11 +170,24 @@ pub const Server = struct {
+         try merge(options, cx, try fields.parseNumbers(cx, f));
+         const temp = number(options.get("temperature")) orelse 0;
+         if (temp <= 0) return null;
++        const top_k: u32 = if (srv.info.max_top_k > 0) blk: {
++            const raw_k = options.get("top_k") orelse break :blk 0;
++            if (raw_k != .int) break :blk 0;
++            const n = raw_k.int64() orelse {
++                if (raw_k.int.len > 0 and raw_k.int[0] == '-') break :blk 0;
++                return cx.fail(.request, "sampling supports top_k from 0 through {d} (got {s}; use 0 for full vocabulary or temperature 0 for greedy)", .{ srv.info.max_top_k, raw_k.int });
++            };
++            if (n <= 0) break :blk 0;
++            if (n > srv.info.max_top_k) {
++                return cx.fail(.request, "sampling supports top_k from 0 through {d} (got {d}; use 0 for full vocabulary or temperature 0 for greedy)", .{ srv.info.max_top_k, n });
++            }
++            break :blk @intCast(n);
++        } else @intCast(@min(@max(0, (if (options.get("top_k")) |k| k.int64() else null) orelse 0), std.math.maxInt(u32)));
+         const seed: u64 = if (options.get("seed")) |s| seedBits(s) else api.seedFor(prompt_ids, srv.config.seed_salt);
+         return .{
+             .seed = seed,
+             .temperature = @floatCast(temp),
+-            .top_k = @intCast(@min(@max(0, (if (options.get("top_k")) |k| k.int64() else null) orelse 0), std.math.maxInt(u32))),
++            .top_k = top_k,
+             .top_p = @floatCast(number(options.get("top_p")) orelse 1.0),
+             .min_p = @floatCast(number(options.get("min_p")) orelse 0.0),
+         };
+@@ -159,7 +199,7 @@ pub const Server = struct {
          const required = if (f.get("tool_call_required")) |r| r.truthy() else false;
          if (has_tools and required) {
              const form = try srv.callForm(cx);
@@ -83581,7 +83708,7 @@ index 29a5382..7039731 100644
              if (opener == null) return cx.refuse("tool_choice \"required\" or a named function needs a chat template that marks tool calls (<tool_call> or <|tool_call>), and this one does not: send \"auto\"");
              if (!srv.info.call_gates) return cx.refuse("tool_choice \"required\" or a named function is not supported by this engine yet: send \"auto\"");
              var names: std.ArrayList([]const u8) = .empty;
-@@ -171,14 +198,61 @@ pub const Server = struct {
+@@ -171,14 +211,66 @@ pub const Server = struct {
                  };
                  break :blk if (ids.len > 0) ids[0] else null;
              } else srv.text.tokenId("<think>");
@@ -83607,8 +83734,13 @@ index 29a5382..7039731 100644
 +                if (thinking and after != api.JsonFsm.close_id) return cx.refuse("unverified thinking boundary");
 +                const stops = try fields.stopOptions(cx, f);
 +                if (stops.ignore_eos or stops.strings.len != 0) return cx.refuse("structured output requires EOS and no string stops");
-+                if (request.sampling) |sm| if (sm.temperature > 0 and sm.top_k > 56)
-+                    return cx.refuse("structured sampling supports top_k from 0 through 56");
++                if (request.sampling) |sm| {
++                    if (sm.temperature > 0) {
++                        const max_k: u32 = if (srv.info.max_top_k > 0) srv.info.max_top_k else 56;
++                        if (sm.top_k > max_k)
++                            return cx.fail(.request, "structured sampling supports top_k from 0 through {d}", .{max_k});
++                    }
++                }
 +                rt.validate(srv.io, s.text) catch |err|
 +                    return cx.fail(.request, "invalid or unsupported response_format schema ({s})", .{@errorName(err)});
 +            }
@@ -83645,7 +83777,7 @@ index 29a5382..7039731 100644
      const Form = struct { opener: []const u8, lead: ?[]const u8, tail: ?[]const u8 };
  
      /// (opener, lead, tail) of this template's tool calls, read from a rendered probe call.
-@@ -196,8 +270,15 @@ pub const Server = struct {
+@@ -196,8 +288,15 @@ pub const Server = struct {
                  }
              };
              if (best) |s| {
@@ -83662,7 +83794,7 @@ index 29a5382..7039731 100644
              }
          }
          for (reply_text.calls) |c| if (srv.text.tokenId(c[0]) != null) return .{ .opener = c[0], .lead = null, .tail = null };
-@@ -205,10 +286,10 @@ pub const Server = struct {
+@@ -205,10 +304,10 @@ pub const Server = struct {
      }
  
      /// Counts one finished request for /metrics.
@@ -83675,7 +83807,7 @@ index 29a5382..7039731 100644
      }
  
      /// Accepts connections until ``stop`` is set, each on its own thread.
-@@ -236,7 +317,9 @@ pub const Server = struct {
+@@ -236,7 +335,9 @@ pub const Server = struct {
          var arena: std.heap.ArenaAllocator = .init(srv.gpa);
          defer arena.deinit();
          while (true) {
@@ -83686,7 +83818,7 @@ index 29a5382..7039731 100644
              const a = arena.allocator();
              const outcome = conn.readRequest(a, true) catch break;
              switch (outcome) {
-@@ -248,6 +331,7 @@ pub const Server = struct {
+@@ -248,6 +349,7 @@ pub const Server = struct {
              if (conn.header("Expect")) |expect| if (std.ascii.eqlIgnoreCase(expect, "100-continue") and std.mem.order(u8, conn.version, "HTTP/1.1") != .lt) conn.sendContinue();
              routes.dispatch(srv, &conn, a);
              if (conn.close or conn.broken) break;
@@ -83694,7 +83826,7 @@ index 29a5382..7039731 100644
          }
      }
  
-@@ -316,3 +400,71 @@ fn lateSystem(a: Allocator, text: model_text.Text) ![]const u8 {
+@@ -316,3 +418,103 @@ fn lateSystem(a: Allocator, text: model_text.Text) ![]const u8 {
  fn needsUserAfterTool(source: []const u8) bool {
      return std.mem.indexOf(u8, source, "No user query found") != null;
  }
@@ -83765,6 +83897,38 @@ index 29a5382..7039731 100644
 +    const rt = try api.JsonFsm.Runtime.create(text, &.{ 1, 128804, 128803 });
 +    defer rt.destroy();
 +    try api.JsonFsm.checkLoadedVocabulary(rt, text);
++}
++
++test "DSV41 max_top_k=64 admission and uncapped family preservation" {
++    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
++    defer arena.deinit();
++    const a = arena.allocator();
++    const rt = try std.heap.page_allocator.create(api.JsonFsm.Runtime);
++    defer rt.destroy();
++    rt.lock = .init;
++    var srv: Server = undefined;
++    srv.io = std.testing.io;
++    srv.info = .{ .structures = true, .max_top_k = 64 };
++    srv.config = .{ .served_name = "m", .model_ids = &.{"m"}, .default_sampling = (try json.parse(a, "{\"temperature\":1.0,\"top_k\":20,\"top_p\":0.95}")).ok };
++    srv.json_runtime = rt;
++    var cx = Cx{ .a = a };
++    const s64 = (try srv.resolveSampling(&cx, (try json.parse(a, "{\"top_k\":64}")).ok, 1.0, &.{ 1, 2 })).?;
++    try std.testing.expectEqual(@as(u32, 64), s64.top_k);
++    try std.testing.expectEqual(api.seedFor(&.{ 1, 2 }, 0), s64.seed);
++    var sreq = api.Request{ .prompt = &.{1}, .max_tokens = 16, .sampling = s64 };
++    try srv.checkFeatures(&cx, (try json.parse(a, "{\"response_format\":{\"type\":\"json_object\"}}")).ok, false, false, &.{1}, &.{}, &sreq);
++    try std.testing.expectError(error.Refused, srv.resolveSampling(&cx, (try json.parse(a, "{\"top_k\":65}")).ok, 1.0, &.{1}));
++    try std.testing.expectEqual(@as(u16, 400), cx.status());
++    try std.testing.expectError(error.Refused, srv.resolveSampling(&cx, (try json.parse(a, "{\"top_k\":99999999999999999999}")).ok, 1.0, &.{1}));
++    try std.testing.expectEqual(@as(u16, 400), cx.status());
++    try std.testing.expect((try srv.resolveSampling(&cx, (try json.parse(a, "{\"temperature\":0,\"top_k\":65}")).ok, 0.0, &.{1})) == null);
++    // Uncapped backend (max_top_k == 0) preserves ordinary >64, overflow -> 0, and old structured limit 56.
++    srv.info.max_top_k = 0;
++    try std.testing.expectEqual(@as(u32, 100), (try srv.resolveSampling(&cx, (try json.parse(a, "{\"top_k\":100}")).ok, 1.0, &.{1})).?.top_k);
++    try std.testing.expectEqual(@as(u32, 0), (try srv.resolveSampling(&cx, (try json.parse(a, "{\"top_k\":99999999999999999999}")).ok, 1.0, &.{1})).?.top_k);
++    var ureq = api.Request{ .prompt = &.{1}, .max_tokens = 16, .sampling = .{ .seed = 1, .temperature = 1.0, .top_k = 57 } };
++    try std.testing.expectError(error.Refused, srv.checkFeatures(&cx, (try json.parse(a, "{\"response_format\":{\"type\":\"json_object\"}}")).ok, false, false, &.{1}, &.{}, &ureq));
++    try std.testing.expectEqualStrings("structured sampling supports top_k from 0 through 56", cx.message);
 +}
 diff --git a/zig/src/server/sse.zig b/zig/src/server/sse.zig
 index de30ac1..8d31ca3 100644

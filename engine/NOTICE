@@ -3,6 +3,12 @@ Copyright 2026 Random Llama Software, LLC
 Engineered by Robert Hattala, https://randomllama.dev
 Released changes dated 2026-12-22 (c66a), 2026-12-23 (c81b / v1.1), 2026-12-24 (v1.2 / r0e1), 2026-12-25 (v1.2.1) and 2026-12-25 (v1.3)
 2026-12-26 (v1.4) modifies the short-prompt scheduler in zig/src/families/dsv41/lanes.zig and model.zig.
+The v1.4 sampling checks also change
+* zig/src/core/engine_api.zig
+* zig/src/families/dsv41/native.zig
+* zig/src/families/dsv41/sampling.zig
+* zig/src/native/cuda.zig
+* zig/src/server/server.zig
 
 The original BeastLlama changes in this engine directory are offered under
 the Apache License, Version 2.0. The full license is in licenses/tensorfold/LICENSE.
