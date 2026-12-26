@@ -16,21 +16,26 @@ The release tag is `v1.3`. Chat clients continue to use `BeastLlama-dsv41-1214` 
 - **Serving profile:** `serve/v13.env` enables `TF_R32_ATTN=1`, `TF_R32_ATTN_MODE=comp`, `TF_R32_ATTN_QREG=0`, `TF_R32_ATTN_MIN_ROWS=2048`, `TF_DS_GRAPH_CAP=64`, `TF_RDMA_F16=0`, `TF_DS_X3GM_NVF4=0`, and `--prompt-cache-gib 0.75`. Also rolls in the post-v1.2.1 `main` (`0b0490b`) quickstart, container-name, overlay pass-through, and documentation fixes.
 - **Unchanged v1.0 assets:** StageB EXL3 weights (all 384 routed experts retained, zero pruning), K4 draft heads, native Engram files, and `beastllama-1214-runtime-v1.0.tar.gz` (258 kit files).
 
-## Measured results (two local DGX Sparks, `v1.3a leg1` with identical runtime logic)
+## Measured results (exact live rebuilt v1.3 binaries, two local DGX Sparks)
 
-| Check | v1.0 (`c66a`) | v1.2.1 (`0d4bf7fd`) | **v1.3 (`leg1`)** |
+- **SparkModelBench ([PR #218](https://github.com/Enntity/sparkmodelbench/pull/218), upstream `354160e`):** **`74.1304` SparkIndex (#12 of 18 TP=2 runs)**, `12/12` RigMark Quality work checks (`11/12` finished; `statement-redact` `304.5 s`), **all 4 staggered C4 rounds `<= 200 ms` (`160.8–175.6 ms`, wall `31.4 s`)**.
+- **ReceiptBench 0.4.1 (local signed bundle `0d2b3e70`, `46/46` valid, not uploaded because `--context-window` was omitted):** `C1/C4/C8 = 63.1 / 43.9 | 100.5 | 122.2`, **Tool-Eval `94` OFF (`0w`) / `94` ON (`1w: TC-58`)**, `NLL 1.625388`, **`32K cold 5,085.6 tok/s`**, `32K replay 102.8 ms (54.93x)`, `staggered C4` median `191.3 ms / 32.5 s`, `vision 3/3`, `batch parity 192/192`. New SSE smoothness probe flagged `draftable C8` `itl_chunk_max = 658.9 ms` (`p99 = 290.0 ms`, vs `adversarial C8` `257.7 ms`).
+
+| Check | v1.0 (`c66a`) | v1.2.1 (`0d4bf7fd`) | **v1.3 (live rebuilt)** |
 | --- | ---: | ---: | ---: |
-| SMB cold prefill 64K (tok/s) | 4,213 | 5,342 | **5,532** |
-| SMB cold prefill 131K (tok/s) | 4,335 | n/a | **5,517** |
-| SMB cold prefill 262K (tok/s / s) | 4,266 | 5,082 | **5,489** (47.8 s) |
-| SMB needles (24/24) | 117.8 s | 104.0 s | **97.9 s** |
-| SMB decode code / prose / struct | 72.7 / 48.7 / 127.3 | 72.3 / 48.7 / 137.3 | **72.9 / 49.0 / 137.4** |
-| SMB conc C1 / C2 / C4 / C8 | 53.7 / 74.5 / 102.2 / 138.2 | 53.0 / 81.3 / 101.4 / 141.4 | **53.9** / 80.5 / **104.3** / 139.3 |
+| SparkIndex (same `354160e` board) | 72.72 | n/a | **74.13** |
+| SMB cold prefill 64K (tok/s) | 4,213 | 5,342 | **5,778** (pk 5,806) |
+| SMB cold prefill 131K (tok/s) | 4,335 | n/a | **5,713** |
+| SMB cold prefill 262K (tok/s / s) | 4,266 | 5,082 | **5,464** (48.0 s) |
+| SMB staggered C4 gap (wall) | 485 ms (33.9 s) | 547–775 ms | **160.8–175.6 ms (31.4 s)** |
+| SMB needles (24/24) | 117.8 s | 104.0 s | **97.5 s** |
+| SMB decode code / prose / struct | 72.7 / 48.7 / 127.3 | 72.3 / 48.7 / 137.3 | **72.9 / 48.8 / 138.6** |
+| SMB conc C1 / C2 / C4 / C8 | 53.7 / 74.5 / 102.2 / 138.2 | 53.0 / 81.3 / 101.4 / 141.4 | **54.5 / 80.6 / 104.3 / 141.8** |
 | Tool-Eval 109 Hard Mode OFF / ON | 94 / 93 | 94 / 93 | **94 (0w) / 94 (1w: TC-58)** |
-| Prompt NLL (short / 32K / all, 0 nf) | 1.302225 / 0.558421 / n/a | 1.302225 / 0.558402 / 0.876831 | **1.302225** / 0.558567 / 0.876926 |
-| Daily tasks (`40`, 0 unsafe) | 40/40 | 40/40 | **40/40** |
-| Non-pow2 (`8/8`) + mid-fill cancel | n/a | 8/8 (0.51 s) | **8/8 (0.47 s)** |
-| Mixed heavy vision + text (42K fresh) | n/a | n/a | **47.6 s** (13.5 s fresh, 0 swap/OOM) |
+| Prompt NLL (short / 32K / all, 0 nf) | 1.302225 / 0.558421 / n/a | 1.302225 / 0.558402 / 0.876831 | **1.302225 / 0.558567 / 0.876926** |
+| Daily tasks (`40`, 0 unsafe) | 40/40 | 40/40 | **40/40** (`leg1`) |
+| Non-pow2 (`8/8`) + mid-fill cancel | n/a | 8/8 (0.51 s) | **8/8 (0.47 s)** (`leg1`) |
+| Mixed heavy vision + text (42K fresh) | n/a | n/a | **47.6 s** (13.5 s fresh, `leg1`) |
 
 ## Build and binary verification
 
@@ -40,9 +45,9 @@ The release tag is `v1.3`. Chat clients continue to use `BeastLlama-dsv41-1214` 
 
 ## Known open limits
 
-- Measured qualification numbers above come from `v1.3a leg1` (`b1a8302c...` / `3c18907c...`); the published rebuilt `v1.3` binaries (`d34fe115...` / `adcf6fb6...`) differ only in the `r32_attn.zig` unit-test `wsrc_rows` line (zero runtime code diff) and pass smoke checks on `:8899`. Fresh ReceiptBench `0.4.0` and full 7-lane SparkModelBench runs on the exact published rebuilt `v1.3` binaries are pending.
-- **SMB staggered C4:** `v1.3a leg1` measured **203.7–293.9 ms** worst visible gaps across its 4 runs (`31.55–33.07 s` wall, `14.29–15.15 s` max start) — far better than `v1.2.1`'s `547–775 ms` spike, though still above our `<= 200 ms` target. Live kernel diagnostics (`vmstat`) confirmed **both Sparks hit memory-compaction/direct-reclaim stalls** while `94%` of unified RAM is occupied (zero GPU throttling: `2,346–2,509 MHz`, max `79 C`).
-- **Held-back experiments:** `TF_R32_ATTN_QREG=1` (`comp_qreg`, `5,974 tok/s` peak at 131K, `+0.0018` 32K NLL) stays opt-in pending full 109-case Tool-Eval. `GU`-only `NVFP4` (`blk16` `+0.0027`, `fix0.5` `+0.0059` 32K NLL) and fused `3-term mxf4nvf4 Q@K` (`3.45 ms` vs `comp_qreg` `1.73 ms` from `112 B` register spills) were rejected. Optional Unlocked/uncensored profile remains closed.
-- Synthetic far-image boundary test retains the existing far-image count miss. 1M-token accuracy, full-workday reliability, and 4-Spark equivalence remain unverified.
+- Local ReceiptBench `0.4.1` (`0d2b3e70`, `46/46` valid) omitted `--context-window`, so its context-boundary probe was skipped (not uploaded; `v1.2.1` `0d4bf7fd` remains live on `receiptbench.dev`). Re-run with `--context-window 1048576` on `v1.4`. Note: fresh `receiptbench==0.4.1` installs hit `tokenizers 1.0.1` missing `Tokenizer.encode`; pin `tokenizers<1` (`0.23.3`) until fixed upstream.
+- **Smoothness under bursty C8:** ReceiptBench `0.4.1` SSE observer measured `draftable C8` `itl_chunk_max = 658.9 ms` (`p99 = 290.0 ms`, vs `adversarial C8` `257.7 ms`). Live diagnostics (`vmstat`) linked random stalls on both Sparks to kernel memory compaction/direct reclaim at `94%` unified RAM occupancy (zero GPU throttling: `2,424–2,509 MHz`, max `81 C`).
+- **Held-back & parked tracks:** `TF_R32_ATTN_QREG=1` (`comp_qreg`, `5,974 tok/s` peak at 131K, `+0.0018` 32K NLL) stays opt-in pending 76-elem diff fix + 109-case Tool-Eval. `GU`-only `NVFP4`, fused `3-term mxf4nvf4 Q@K` (register spills), and weight-level uncensored profiles (`Spellbreak + Penance/U6`) were rejected/parked.
+- `statement-redact` passed work checks at `304.5 s` (4.5 s over 300 s). Synthetic far-image boundary test retains the existing far-image count miss. 1M-token accuracy, full-workday reliability, and 4-Spark equivalence remain unverified.
 
 Thank you to [RunPod](https://www.runpod.io) (RunPod.io) for the on-demand multi-GPU compute behind our earlier speculative drafter training, teacher capture, EXL3 calibration and polishing experiments. That work helped us share this recipe with the local AI community. All v1.3 engineering, qualification and serving benchmarks ran entirely on two local DGX Sparks.

@@ -4,7 +4,7 @@
 
 Run DeepSeek V4.1 Flash 1214 on **two NVIDIA DGX Sparks** with the **BeastLlama SuperV2 StageB EXL3** checkpoint and our **TensorFold v1.3** engine. All **384 routed experts** stay intact in every layer (six routed plus the shared expert per token). Native vision and native DSpark K4 speculative decoding are enabled.
 
-**Benchmarks are important, but user experience is paramount.** v1.3 builds directly on v1.2.1's exact CUDA 13.3 decode/draft kernels and unlocks our row-gated R32 compressed attention kernel (`TF_R32_ATTN=1`, `TF_R32_ATTN_MODE=comp`, **`TF_R32_ATTN_MIN_ROWS=2048`**): **short tool-calling turns stay 100% on Triton** while **long prefill chunks (`>= 2,048` rows) run R32 compressed attention**. Across `v1.3a leg1` (identical runtime logic), that delivers **5,532 tok/s @ 64K**, **5,517 tok/s @ 131K**, **5,489 tok/s @ 262K (`+407 tok/s` vs v1.2.1)**, **24/24 needles in 97.9 s (`-6.1 s`)**, faster decode across all three categories, **`40/40` daily tasks (`0` unsafe writes)**, **`8/8` non-pow2 + `0.47 s` cancel**, **`47.6 s` mixed vision+text**, and **`94` OFF (`0` warnings) / `94` ON (`1` warning: `TC-58`)** on full 109-case Tool-Eval Hard Mode.
+**Benchmarks are important, but user experience is paramount.** v1.3 builds directly on v1.2.1's exact CUDA 13.3 decode/draft kernels and unlocks our row-gated R32 compressed attention kernel (`TF_R32_ATTN=1`, `TF_R32_ATTN_MODE=comp`, **`TF_R32_ATTN_MIN_ROWS=2048`**): **short tool-calling turns stay 100% on Triton** while **long prefill chunks (`>= 2,048` rows) run R32 compressed attention**. Measured directly on the exact live rebuilt v1.3 binaries, that delivers **`74.13` SparkIndex** ([SMB PR #218](https://github.com/Enntity/sparkmodelbench/pull/218), #12 of 18 TP=2 runs), **all 4 staggered C4 rounds `<= 200 ms` (`160.8–175.6 ms`)**, **5,778 tok/s @ 64K**, **5,713 tok/s @ 131K**, **5,464 tok/s @ 262K**, **24/24 needles in 97.5 s**, **`94` OFF (`0` warnings) / `94` ON (`1` warning: `TC-58`)** on ReceiptBench 0.4.1 (`46/46` local checks valid), **`40/40` daily tasks (`0` unsafe)**, and **`8/8` non-pow2 + `0.47 s` cancel**.
 
 [Model card and weights (v1.0)](https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1214-BeastLlama/tree/v1.0) · [Runtime kit (v1.0)](https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama/releases/tag/v1.0) · [v1.3 release notes](RELEASE_NOTES.md) · [Credits](CREDITS.md)
 
@@ -62,30 +62,33 @@ v1.3 keeps every v1.2.1 CUDA 13.3 fatbin (`dsv41_ops.fatbin` `542a7b971349...`),
 
 ## How v1.3 performed vs v1.2.1 and v1.0
 
-Measured on two local DGX Sparks (GB10, TP=2, stock clocks, dual-rail RoCE, `xhigh` effort). `v1.3` metrics below are from `v1.3a leg1` (identical runtime logic; published rebuilt ELFs `d34fe115...` / `adcf6fb6...` differ only in the `r32_attn.zig` unit-test line and are smoke-checked separately).
+Measured on two local DGX Sparks (GB10, TP=2, stock clocks, dual-rail RoCE, `xhigh` effort) on the **exact published rebuilt v1.3 binaries** (`d34fe115...` / `adcf6fb6...`; SparkModelBench [PR #218](https://github.com/Enntity/sparkmodelbench/pull/218), upstream `354160e`). Daily tasks, non-pow2, and mixed vision are from identical-logic `v1.3a leg1` (unit-test-only diff).
 
-| Workload | v1.0 (`c66a`) | v1.2.1 (`0d4bf7fd`) | **v1.3 (`leg1`)** |
+| Workload | v1.0 (`c66a`) | v1.2.1 (`0d4bf7fd`) | **v1.3 (live rebuilt)** |
 | --- | ---: | ---: | ---: |
-| SMB cold prefill 64K (tok/s) | 4,213 | 5,342 | **5,532** |
-| SMB cold prefill 131K (tok/s) | 4,335 | n/a | **5,517** |
-| SMB cold prefill 262K (tok/s) | 4,266 | 5,082 | **5,489** (47.8 s) |
-| SMB needles (24/24) | 117.8 s | 104.0 s | **97.9 s** |
-| SMB decode code / prose / struct | 72.7 / 48.7 / 127.3 | 72.3 / 48.7 / 137.3 | **72.9 / 49.0 / 137.4** |
-| SMB concurrency C1 / C2 / C4 / C8 | 53.7 / 74.5 / 102.2 / 138.2 | 53.0 / 81.3 / 101.4 / 141.4 | **53.9** / 80.5 / **104.3** / 139.3 |
+| SparkIndex (same `354160e` board) | 72.72 | n/a | **74.13** (#12/18) |
+| SMB cold prefill 64K (tok/s) | 4,213 | 5,342 | **5,778** (pk 5,806) |
+| SMB cold prefill 131K (tok/s) | 4,335 | n/a | **5,713** |
+| SMB cold prefill 262K (tok/s) | 4,266 | 5,082 | **5,464** (48.0 s) |
+| SMB staggered C4 worst gap (wall) | 485 ms (33.9 s) | 547–775 ms | **160.8–175.6 ms (31.4 s)** |
+| SMB needles (24/24) | 117.8 s | 104.0 s | **97.5 s** |
+| SMB decode code / prose / struct | 72.7 / 48.7 / 127.3 | 72.3 / 48.7 / 137.3 | **72.9 / 48.8 / 138.6** |
+| SMB concurrency C1 / C2 / C4 / C8 | 53.7 / 74.5 / 102.2 / 138.2 | 53.0 / 81.3 / 101.4 / 141.4 | **54.5 / 80.6 / 104.3 / 141.8** |
 | Tool-Eval 109 Hard Mode OFF / ON | 94 / 93 | 94 / 93 | **94 (0w) / 94 (1w: TC-58)** |
-| Prompt NLL (short / 32K / all, 0 nf) | 1.302225 / 0.558421 / n/a | 1.302225 / 0.558402 / 0.876831 | **1.302225** / 0.558567 / 0.876926 |
-| Daily work checks (`40`, 0 unsafe) | 40/40 | 40/40 | **40/40** |
-| Non-pow2 (`8/8`) + mid-fill cancel | n/a | 8/8 (0.51 s) | **8/8 (0.47 s)** |
-| Mixed heavy vision + text (42K fresh) | n/a | n/a | **47.6 s** (13.5 s fresh) |
+| RB 32K cold prefill / replay | n/a | 4,041 / 96.3 ms | **5,086 / 102.8 ms** |
+| Prompt NLL (short / 32K / all, 0 nf) | 1.302225 / 0.558421 / n/a | 1.302225 / 0.558402 / 0.876831 | **1.302225 / 0.558567 / 0.876926** |
+| Daily work checks (`40`, 0 unsafe) | 40/40 | 40/40 | **40/40** (`leg1`) |
+| Non-pow2 (`8/8`) + mid-fill cancel | n/a | 8/8 (0.51 s) | **8/8 (0.47 s)** (`leg1`) |
+| Mixed heavy vision + text (42K fresh) | n/a | n/a | **47.6 s** (13.5 s fresh, `leg1`) |
 
 ### Where it still falls short
 
-- **Pending official rerun:** fresh ReceiptBench `0.4.0` and full 7-lane SparkModelBench runs on the exact published rebuilt `v1.3` binaries are pending. v1.2.1's verified ReceiptBench `0.4.0` run (`0d4bf7fd`, `47/47`, exact division) remains live at [receiptbench.dev](https://receiptbench.dev/run/0d4bf7fd-36ec-4ca5-9588-d00760c4c1a4), and SparkModelBench PR #205 remains on `v1.2` (`73.9`).
-- **Staggered C4:** `v1.3a leg1` saw **203.7–293.9 ms** worst gaps (`31.55–33.07 s` wall, `14.29–15.15 s` start), much smoother than `v1.2.1`'s `547–775 ms` spike, but still above our `<= 200 ms` target. Diagnostics traced random spikes to kernel memory-compaction/direct-reclaim stalls while `94%` of unified RAM is occupied (zero GPU throttling).
-- **Redaction timeout:** expected to remain near ~300 s (solo decode speed is essentially flat vs v1.1/v1.2.1).
+- **ReceiptBench 0.4.1 local bundle (`0d2b3e70`, `46/46` valid):** verified locally with smoothness telemetry (`C1/C4/C8 = 63.1 / 43.9 | 100.5 | 122.2`, `NLL 1.625388`, `staggered C4` median `191.3 ms / 32.5 s`, `vision 3/3`, `batch parity 192/192`), **not yet uploaded** because `--context-window` was omitted (context probe skipped). v1.2.1's `0d4bf7fd` remains live on [receiptbench.dev](https://receiptbench.dev/run/0d4bf7fd-36ec-4ca5-9588-d00760c4c1a4).
+- **Peak burst latency under C8:** ReceiptBench 0.4.1's new SSE smoothness observer measured `draftable C8` `itl_chunk_max = 658.9 ms` (`itl_p99 = 290.0 ms`, vs `adversarial C8` `257.7 ms`) alongside `GRAPH_CAP=64` evictions and Linux kernel memory-compaction pressure at `94%` unified RAM occupancy. Locking `>= 5 GiB` free RAM and lossless decode acceptance are top of `v1.4`.
+- **Redaction timeout:** `statement-redact` passed all work checks in `304.5 s` (4.5 s over the 300 s conversation cap).
 - **Vision far-image boundary:** retains the existing far-image count miss in the synthetic stress test.
 - **Tool safety:** keep real actions permissioned and require confirmation for writes, messages or transactions.
-- **Scope & separate tracks:** full 1M-token accuracy, full-workday reliability and four-Spark equivalence remain unverified. `TF_R32_ATTN_QREG=1`, `GU`-only NVFP4, fused `3-term mxf4nvf4 Q@K` (killed: register spills) and an optional uncensored/unlocked profile are **not** enabled in v1.3.
+- **Scope & separate tracks:** full 1M-token accuracy, full-workday reliability and four-Spark equivalence remain unverified. `TF_R32_ATTN_QREG=1`, `GU`-only NVFP4, fused `3-term mxf4nvf4 Q@K` (killed: register spills) and weight-level uncensored/unlocked profiles (`Spellbreak + Penance/U6`, parked) are **not** enabled in v1.3.
 
 ## Manual setup
 
