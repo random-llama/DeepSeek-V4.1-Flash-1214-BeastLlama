@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright 2026 Robert Hattala / Random Llama Software, LLC
 # SPDX-License-Identifier: Apache-2.0
-"""Prepare and start the two-Spark v1.5 release from rank 0."""
+"""Prepare and start the two-Spark v1.5.1 release from rank 0."""
 import argparse
 import hashlib
 import ipaddress
@@ -23,11 +23,12 @@ import urllib.request
 
 ROOT = Path.home() / "beastllama-1214-v1.5"
 MARKER = ".beastllama-v1.5"
-ENGINE_ARCHIVE = "beastllama-1214-linux-arm64-v1.5.tar.gz"
+ENGINE_ARCHIVE = "beastllama-1214-linux-arm64-v1.5.1.tar.gz"
 SOURCE = Path(__file__).resolve().parent
 IMAGE = "nvcr.io/nvidia/pytorch@sha256:7531d90bcbe0e43e1f7363029c7e145ce90eebeb494a7b4695fdba0329d7c3c3"
 REPO = "DeepSeek-V4.1-Flash-1214-BeastLlama"
-ASSETS = f"https://github.com/random-llama/{REPO}/releases/download/v1.5/"
+ASSETS = f"https://github.com/random-llama/{REPO}/releases/download/v1.5.1/"
+UNLOCKED_ASSETS = f"https://github.com/random-llama/{REPO}/releases/download/v1.5/"
 RUNTIME_ASSETS = f"https://github.com/random-llama/{REPO}/releases/download/v1.0/"
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
        "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=3"]
@@ -128,7 +129,7 @@ def stage_unlocked(overlays, worker_files, *, fetch=False):
                 raise ValueError("Unlocked source changed before staging.")
             if not src.exists() and fetch:
                 say(f"Downloading Unlocked rank {rank} from the v1.5 release ...")
-                stream = urllib.request.urlopen(ASSETS + src.name, timeout=120)
+                stream = urllib.request.urlopen(UNLOCKED_ASSETS + src.name, timeout=120)
             else:
                 stream = src.open("rb")
             with stream as data, tempfile.NamedTemporaryFile(dir=dest.parent) as tmp:
@@ -528,9 +529,9 @@ def main():
     for name in (*SCRIPTS, "runtime/archive.sha256", "runtime/linux-arm64.sha256", "runtime/kit.sha256",
                  "prepare/pack.py", "prepare/sidecars.py", "prepare/token_map.json", "prepare/engram.json"):
         if not (SOURCE / name).is_file():
-            raise ValueError(f"Missing {name}. Use the complete v1.5 release checkout.")
+            raise ValueError(f"Missing {name}. Use the complete v1.5.1 release checkout.")
     if list(inventory(SOURCE / "runtime/linux-arm64.sha256")) != [ENGINE_ARCHIVE]:
-        raise ValueError("Expected the pinned v1.5 engine archive. Check the release checkout.")
+        raise ValueError("Expected the pinned v1.5.1 engine archive. Check the release checkout.")
     head_cache, worker_cache = v13_files(identity) if args.reuse_v13 else (None, None)
     worker_only = (STAGED_RANK not in head_cache if args.reuse_v13 else
                    (ROOT / "ranks").is_dir() and not (ROOT / STAGED_RANK).exists() and remote("has-rank"))
@@ -579,7 +580,7 @@ def main():
                 # Poll both processes even during warmup. Hash the mounted files only at final readiness.
                 warm = not overlays or all([node("poll", rank, token) for rank in (0, 1)])
                 if warm and all([node("health", rank, token) for rank in (0, 1)]):
-                    say(f"BeastLlama-dsv41-1214-v1.5 {profile} ready at http://127.0.0.1:8899/v1")
+                    say(f"BeastLlama-dsv41-1214-v1.5.1 {profile} ready at http://127.0.0.1:8899/v1")
                     say("API model ID: BeastLlama-dsv41-1214")
                     return
                 time.sleep(5)

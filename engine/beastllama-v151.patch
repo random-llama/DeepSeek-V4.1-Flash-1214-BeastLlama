@@ -105,7 +105,7 @@ index b6ffd28..2294985 100644
      dsv41.addImport("lanes", lanes);
      dsv41.addImport("core", core);
      // the RDMA ring's verbs (rdma.zig)
-diff --git a/cand/zig/kernels/cuda/dsv41/attn_pf.cuh b/zig/kernels/cuda/dsv41/attn_pf.cuh
+diff --git a/zig/kernels/cuda/dsv41/attn_pf.cuh b/zig/kernels/cuda/dsv41/attn_pf.cuh
 new file mode 100644
 index 0000000..14f3c46
 --- /dev/null
@@ -633,7 +633,7 @@ index 0000000..14f3c46
 +        }
 +    }
 +}
-diff --git a/cand/zig/kernels/cuda/dsv41/attn_pf_qreg.cuh b/zig/kernels/cuda/dsv41/attn_pf_qreg.cuh
+diff --git a/zig/kernels/cuda/dsv41/attn_pf_qreg.cuh b/zig/kernels/cuda/dsv41/attn_pf_qreg.cuh
 new file mode 100644
 index 0000000..dbf5bc7
 --- /dev/null
@@ -1088,7 +1088,7 @@ index 0000000..dbf5bc7
 +}
 +
 +}  // namespace dsv41_attn_qreg
-diff --git a/cand/zig/kernels/cuda/dsv41/compact_prep.cu b/zig/kernels/cuda/dsv41/compact_prep.cu
+diff --git a/zig/kernels/cuda/dsv41/compact_prep.cu b/zig/kernels/cuda/dsv41/compact_prep.cu
 new file mode 100644
 index 0000000..326e7e2
 --- /dev/null
@@ -1244,7 +1244,7 @@ index 0000000..326e7e2
 +#pragma unroll
 +    for (int j = 0; j < 4; ++j) o[j] = __float2half_rn(v[j] * HAD_SCALE);
 +}
-diff --git a/cand/zig/kernels/cuda/dsv41/dflash_4l_gqa.cu b/zig/kernels/cuda/dsv41/dflash_4l_gqa.cu
+diff --git a/zig/kernels/cuda/dsv41/dflash_4l_gqa.cu b/zig/kernels/cuda/dsv41/dflash_4l_gqa.cu
 new file mode 100644
 index 0000000..62b727f
 --- /dev/null
@@ -2592,7 +2592,7 @@ index 0000000..62b727f
 +}
 +
 +} // extern "C"
-diff --git a/cand/zig/kernels/cuda/dsv41/eagle3_1l.cu b/zig/kernels/cuda/dsv41/eagle3_1l.cu
+diff --git a/zig/kernels/cuda/dsv41/eagle3_1l.cu b/zig/kernels/cuda/dsv41/eagle3_1l.cu
 new file mode 100644
 index 0000000..b69c7f7
 --- /dev/null
@@ -2917,7 +2917,7 @@ index 0000000..b69c7f7
 +}
 +
 +}  // extern "C"
-diff --git a/cand/zig/kernels/cuda/dsv41/pfdense_fp8.cuh b/zig/kernels/cuda/dsv41/pfdense_fp8.cuh
+diff --git a/zig/kernels/cuda/dsv41/pfdense_fp8.cuh b/zig/kernels/cuda/dsv41/pfdense_fp8.cuh
 new file mode 100644
 index 0000000..b91586e
 --- /dev/null
@@ -3358,7 +3358,7 @@ index 0000000..b91586e
 +    }
 +}
 +}  // namespace dsv41_pfd
-diff --git a/cand/zig/kernels/cuda/dsv41/pfdense_fp8_dec.cuh b/zig/kernels/cuda/dsv41/pfdense_fp8_dec.cuh
+diff --git a/zig/kernels/cuda/dsv41/pfdense_fp8_dec.cuh b/zig/kernels/cuda/dsv41/pfdense_fp8_dec.cuh
 new file mode 100644
 index 0000000..f82b718
 --- /dev/null
@@ -3514,7 +3514,7 @@ index 0000000..f82b718
 +};
 +
 +}  // namespace dsv41_pfd
-diff --git a/cand/zig/kernels/cuda/dsv41/prefill.cu b/zig/kernels/cuda/dsv41/prefill.cu
+diff --git a/zig/kernels/cuda/dsv41/prefill.cu b/zig/kernels/cuda/dsv41/prefill.cu
 new file mode 100644
 index 0000000..0cd5fdb
 --- /dev/null
@@ -4990,7 +4990,7 @@ index 0000000..0cd5fdb
 +}
 +
 +}  // extern "C"
-diff --git a/cand/zig/kernels/cuda/dsv41/r32_attn.cu b/zig/kernels/cuda/dsv41/r32_attn.cu
+diff --git a/zig/kernels/cuda/dsv41/r32_attn.cu b/zig/kernels/cuda/dsv41/r32_attn.cu
 new file mode 100644
 index 0000000..801eff4
 --- /dev/null
@@ -5040,7 +5040,7 @@ index 0000000..801eff4
 +extern "C" __global__ void __launch_bounds__(dsv41_attn::PF_NT, 1) tf_dsv41_attn_pf_swa(dsv41_attn::PfArgs a) { dsv41_attn::pf_body<false>(a); }
 +extern "C" __global__ void __launch_bounds__(dsv41_attn::PF_NT, 1) tf_dsv41_attn_pf_comp(dsv41_attn::PfArgs a) { dsv41_attn::pf_body<true>(a); }
 +extern "C" __global__ void __launch_bounds__(dsv41_attn::PF_NT, 2) tf_dsv41_attn_pf_comp_qreg(const __grid_constant__ dsv41_attn::PfArgs a) { dsv41_attn_qreg::qr_body_comp(a); }
-diff --git a/cand/zig/kernels/cuda/dsv41/r32_dense.cu b/zig/kernels/cuda/dsv41/r32_dense.cu
+diff --git a/zig/kernels/cuda/dsv41/r32_dense.cu b/zig/kernels/cuda/dsv41/r32_dense.cu
 new file mode 100644
 index 0000000..c7cc915
 --- /dev/null
@@ -5095,7 +5095,7 @@ index 0000000..c7cc915
 +    int M, int K) {
 +    dsv41_pfd::rot_quant2_body(x, 1, suh0, suh1, x8_0, xsc_0, x8_1, xsc_1, M, K);
 +}
-diff --git a/cand/zig/kernels/cuda/dsv41/r32_l2.cuh b/zig/kernels/cuda/dsv41/r32_l2.cuh
+diff --git a/zig/kernels/cuda/dsv41/r32_l2.cuh b/zig/kernels/cuda/dsv41/r32_l2.cuh
 new file mode 100644
 index 0000000..2bb01e7
 --- /dev/null
@@ -5172,7 +5172,7 @@ index 0000000..2bb01e7
 +}
 +
 +}  // namespace tf_common
-diff --git a/cand/zig/kernels/cuda/dsv41/r32_mhc.cu b/zig/kernels/cuda/dsv41/r32_mhc.cu
+diff --git a/zig/kernels/cuda/dsv41/r32_mhc.cu b/zig/kernels/cuda/dsv41/r32_mhc.cu
 new file mode 100644
 index 0000000..289b287
 --- /dev/null
@@ -5835,7 +5835,7 @@ index 0000000..289b287
 +    diff = __reduce_or_sync(0xffffffffu, diff);
 +    if ((t & 31) == 0 && diff) atomicOr(status, diff);
 +}
-diff --git a/cand/zig/kernels/cuda/dsv41/r32_rb4.cu b/zig/kernels/cuda/dsv41/r32_rb4.cu
+diff --git a/zig/kernels/cuda/dsv41/r32_rb4.cu b/zig/kernels/cuda/dsv41/r32_rb4.cu
 new file mode 100644
 index 0000000..46e37bf
 --- /dev/null
@@ -6293,7 +6293,7 @@ index 0000000..46e37bf
 +        out[base+i]=ix[i]<vis[row]?static_cast<long long>(ix[i]):-1LL;
 +}
 +} // namespace r32_rb4
-diff --git a/cand/zig/kernels/cuda/dsv41/r32_router.cu b/zig/kernels/cuda/dsv41/r32_router.cu
+diff --git a/zig/kernels/cuda/dsv41/r32_router.cu b/zig/kernels/cuda/dsv41/r32_router.cu
 new file mode 100644
 index 0000000..6ad1cc3
 --- /dev/null
@@ -6954,7 +6954,7 @@ index 91f3743..4d89d77 100644
 +        }
 +    }
 +}
-diff --git a/cand/zig/kernels/cuda/dsv41/roce_bulk.cu b/zig/kernels/cuda/dsv41/roce_bulk.cu
+diff --git a/zig/kernels/cuda/dsv41/roce_bulk.cu b/zig/kernels/cuda/dsv41/roce_bulk.cu
 new file mode 100644
 index 0000000..32f0e12
 --- /dev/null
@@ -7181,7 +7181,7 @@ index 0000000..32f0e12
 +        }
 +    }
 +}
-diff --git a/cand/zig/kernels/cuda/dsv41/x3gm/common/cp_async.cuh b/zig/kernels/cuda/dsv41/x3gm/common/cp_async.cuh
+diff --git a/zig/kernels/cuda/dsv41/x3gm/common/cp_async.cuh b/zig/kernels/cuda/dsv41/x3gm/common/cp_async.cuh
 new file mode 100644
 index 0000000..caa9d37
 --- /dev/null
@@ -7259,7 +7259,7 @@ index 0000000..caa9d37
 +#endif
 +
 +} // namespace tf_common
-diff --git a/cand/zig/kernels/cuda/dsv41/x3gm/common/fp_pairs.cuh b/zig/kernels/cuda/dsv41/x3gm/common/fp_pairs.cuh
+diff --git a/zig/kernels/cuda/dsv41/x3gm/common/fp_pairs.cuh b/zig/kernels/cuda/dsv41/x3gm/common/fp_pairs.cuh
 new file mode 100644
 index 0000000..736d3b5
 --- /dev/null
@@ -7350,7 +7350,7 @@ index 0000000..736d3b5
 +#endif
 +
 +}  // namespace tf_common
-diff --git a/cand/zig/kernels/cuda/dsv41/x3gm/common/qmm_frag.cuh b/zig/kernels/cuda/dsv41/x3gm/common/qmm_frag.cuh
+diff --git a/zig/kernels/cuda/dsv41/x3gm/common/qmm_frag.cuh b/zig/kernels/cuda/dsv41/x3gm/common/qmm_frag.cuh
 new file mode 100644
 index 0000000..8547847
 --- /dev/null
@@ -7531,7 +7531,7 @@ index 0000000..8547847
 +}
 +
 +} // namespace qmm_frag
-diff --git a/cand/zig/kernels/cuda/dsv41/x3gm/exl3_decode.cuh b/zig/kernels/cuda/dsv41/x3gm/exl3_decode.cuh
+diff --git a/zig/kernels/cuda/dsv41/x3gm/exl3_decode.cuh b/zig/kernels/cuda/dsv41/x3gm/exl3_decode.cuh
 new file mode 100644
 index 0000000..c1bad12
 --- /dev/null
@@ -7695,7 +7695,7 @@ index 0000000..c1bad12
 +constexpr float HAD_SCALE = 0.08838834764831845f;   // 1 / sqrt(128)
 +
 +}  // namespace tf_exl3
-diff --git a/cand/zig/kernels/cuda/dsv41/x3gm/exl3_mbarrier_obi2.cu b/zig/kernels/cuda/dsv41/x3gm/exl3_mbarrier_obi2.cu
+diff --git a/zig/kernels/cuda/dsv41/x3gm/exl3_mbarrier_obi2.cu b/zig/kernels/cuda/dsv41/x3gm/exl3_mbarrier_obi2.cu
 new file mode 100644
 index 0000000..55efc86
 --- /dev/null
@@ -8092,7 +8092,7 @@ index 0000000..55efc86
 +}
 +
 +} // extern "C"
-diff --git a/cand/zig/kernels/cuda/dsv41/x3gm/experts_grouped.cuh b/zig/kernels/cuda/dsv41/x3gm/experts_grouped.cuh
+diff --git a/zig/kernels/cuda/dsv41/x3gm/experts_grouped.cuh b/zig/kernels/cuda/dsv41/x3gm/experts_grouped.cuh
 new file mode 100644
 index 0000000..988b660
 --- /dev/null
@@ -8406,7 +8406,7 @@ index 0000000..988b660
 +}
 +
 +}  // namespace tf_exl3x
-diff --git a/cand/zig/kernels/cuda/dsv41/x3gm/ptx_hints_contract.cuh b/zig/kernels/cuda/dsv41/x3gm/ptx_hints_contract.cuh
+diff --git a/zig/kernels/cuda/dsv41/x3gm/ptx_hints_contract.cuh b/zig/kernels/cuda/dsv41/x3gm/ptx_hints_contract.cuh
 new file mode 100644
 index 0000000..5121f28
 --- /dev/null
@@ -8673,7 +8673,7 @@ index 0000000..5121f28
 +}
 +
 +} // namespace beast_ptx_hints
-diff --git a/cand/zig/kernels/cuda/dsv41/x3gm/r32_moe.cu b/zig/kernels/cuda/dsv41/x3gm/r32_moe.cu
+diff --git a/zig/kernels/cuda/dsv41/x3gm/r32_moe.cu b/zig/kernels/cuda/dsv41/x3gm/r32_moe.cu
 new file mode 100644
 index 0000000..448e299
 --- /dev/null
@@ -9011,7 +9011,7 @@ index 0000000..448e299
 +tf_dsv41_x3gm_fp8_dn_v2(const dsv41_x3gm::fp8::Fp8Args a) {
 +    dsv41_x3gm::fp8::persistent_loop<true>(a);
 +}
-diff --git a/cand/zig/kernels/cuda/dsv41/x3gm/r32_moe_decode.cuh b/zig/kernels/cuda/dsv41/x3gm/r32_moe_decode.cuh
+diff --git a/zig/kernels/cuda/dsv41/x3gm/r32_moe_decode.cuh b/zig/kernels/cuda/dsv41/x3gm/r32_moe_decode.cuh
 new file mode 100644
 index 0000000..263308c
 --- /dev/null
@@ -9296,7 +9296,7 @@ index 0000000..263308c
 +
 +}  // namespace fp8
 +}  // namespace dsv41_x3gm
-diff --git a/cand/zig/kernels/cuda/dsv41/x3gm/r32_moe_gu128.cuh b/zig/kernels/cuda/dsv41/x3gm/r32_moe_gu128.cuh
+diff --git a/zig/kernels/cuda/dsv41/x3gm/r32_moe_gu128.cuh b/zig/kernels/cuda/dsv41/x3gm/r32_moe_gu128.cuh
 new file mode 100644
 index 0000000..9d67dd7
 --- /dev/null
@@ -9663,7 +9663,7 @@ index 0000000..9d67dd7
 +
 +}  // namespace fp8
 +}  // namespace dsv41_x3gm
-diff --git a/cand/zig/kernels/cuda/dsv41/x3gm/r32_moe_plan.cu b/zig/kernels/cuda/dsv41/x3gm/r32_moe_plan.cu
+diff --git a/zig/kernels/cuda/dsv41/x3gm/r32_moe_plan.cu b/zig/kernels/cuda/dsv41/x3gm/r32_moe_plan.cu
 new file mode 100644
 index 0000000..3816f48
 --- /dev/null
@@ -9858,7 +9858,7 @@ index 0000000..3816f48
 +    const int* __restrict__ pick, int P, int E, int G, const int* __restrict__ hist, int* __restrict__ order) {
 +    dsv41_r32_moe_plan::scatter_body(pick, P, E, G, hist, order);
 +}
-diff --git a/cand/zig/kernels/cuda/dsv41/x3gm/routed_mbar_bm32.cu b/zig/kernels/cuda/dsv41/x3gm/routed_mbar_bm32.cu
+diff --git a/zig/kernels/cuda/dsv41/x3gm/routed_mbar_bm32.cu b/zig/kernels/cuda/dsv41/x3gm/routed_mbar_bm32.cu
 new file mode 100644
 index 0000000..eaa7f11
 --- /dev/null
@@ -10440,7 +10440,7 @@ index 0000000..eaa7f11
 +}
 +
 +} // extern "C"
-diff --git a/cand/zig/kernels/cuda/dsv41/x3gm/routed_mbarrier_contract.cuh b/zig/kernels/cuda/dsv41/x3gm/routed_mbarrier_contract.cuh
+diff --git a/zig/kernels/cuda/dsv41/x3gm/routed_mbarrier_contract.cuh b/zig/kernels/cuda/dsv41/x3gm/routed_mbarrier_contract.cuh
 new file mode 100644
 index 0000000..82c1eac
 --- /dev/null
@@ -10714,7 +10714,7 @@ index 0000000..82c1eac
 +}
 +
 +} // namespace beast_routed_mbar
-diff --git a/cand/zig/kernels/cuda/dsv41/x3gm/shared_bm32.cu b/zig/kernels/cuda/dsv41/x3gm/shared_bm32.cu
+diff --git a/zig/kernels/cuda/dsv41/x3gm/shared_bm32.cu b/zig/kernels/cuda/dsv41/x3gm/shared_bm32.cu
 new file mode 100644
 index 0000000..9555bbe
 --- /dev/null
@@ -11582,7 +11582,7 @@ index 0000000..9555bbe
 +}
 +
 +} // namespace dsv41_shared_bm32
-diff --git a/cand/zig/kernels/cuda/dsv41/x3gm/x3gm.cu b/zig/kernels/cuda/dsv41/x3gm/x3gm.cu
+diff --git a/zig/kernels/cuda/dsv41/x3gm/x3gm.cu b/zig/kernels/cuda/dsv41/x3gm/x3gm.cu
 new file mode 100644
 index 0000000..0a49f01
 --- /dev/null
@@ -12161,7 +12161,7 @@ index 0000000..0a49f01
 +template __global__ void dsv41_x3gm::dequant_kernel<8>(const uint32_t* __restrict__, half* __restrict__, int);
 +template __global__ void dsv41_x3gm::dequant_kernel<10>(const uint32_t* __restrict__, half* __restrict__, int);
 +#endif  // DSV41_X3GM_NO_INSTANCES
-diff --git a/cand/zig/kernels/cuda/dsv41/x3gm/x3gm2.cuh b/zig/kernels/cuda/dsv41/x3gm/x3gm2.cuh
+diff --git a/zig/kernels/cuda/dsv41/x3gm/x3gm2.cuh b/zig/kernels/cuda/dsv41/x3gm/x3gm2.cuh
 new file mode 100644
 index 0000000..2bb4708
 --- /dev/null
@@ -12438,7 +12438,7 @@ index 0000000..2bb4708
 +        }
 +    }
 +}
-diff --git a/cand/zig/kernels/cuda/dsv41/x3gm/x3gm3.cu b/zig/kernels/cuda/dsv41/x3gm/x3gm3.cu
+diff --git a/zig/kernels/cuda/dsv41/x3gm/x3gm3.cu b/zig/kernels/cuda/dsv41/x3gm/x3gm3.cu
 new file mode 100644
 index 0000000..b9aa885
 --- /dev/null
@@ -12809,7 +12809,7 @@ index 0000000..b9aa885
 +
 +// v2's gate/up at the 128-member tile GU2 (TF_DSV41_GM_GU2), never built by x3gm.cu's bindings; tiles move data only
 +template __global__ void dsv41_x3gm::gm2_kernel<2, 2, GM_GU2>(const dsv41_x3gm::Args);
-diff --git a/cand/zig/kernels/cuda/dsv41/x3gm/x3gm3_fp8.cu b/zig/kernels/cuda/dsv41/x3gm/x3gm3_fp8.cu
+diff --git a/zig/kernels/cuda/dsv41/x3gm/x3gm3_fp8.cu b/zig/kernels/cuda/dsv41/x3gm/x3gm3_fp8.cu
 new file mode 100644
 index 0000000..132bd4b
 --- /dev/null
@@ -14232,7 +14232,7 @@ index 0000000..132bd4b
 +
 +}  // extern "C"
 +
-diff --git a/cand/zig/kernels/cuda/dsv41/x3gm/x3gm3_nvf4.cu b/zig/kernels/cuda/dsv41/x3gm/x3gm3_nvf4.cu
+diff --git a/zig/kernels/cuda/dsv41/x3gm/x3gm3_nvf4.cu b/zig/kernels/cuda/dsv41/x3gm/x3gm3_nvf4.cu
 new file mode 100644
 index 0000000..23e258a
 --- /dev/null
@@ -14798,7 +14798,7 @@ index 0000000..23e258a
 +DEF_NVF4_ALL(16, 3, 3)
 +
 +}  // extern "C"
-diff --git a/cand/zig/kernels/cuda/dsv41/x3gm/x3gm_plan.cu b/zig/kernels/cuda/dsv41/x3gm/x3gm_plan.cu
+diff --git a/zig/kernels/cuda/dsv41/x3gm/x3gm_plan.cu b/zig/kernels/cuda/dsv41/x3gm/x3gm_plan.cu
 new file mode 100644
 index 0000000..07db478
 --- /dev/null
@@ -18052,7 +18052,7 @@ index 8503b89..981b35f 100644
 +        }
 +    }
 +}
-diff --git a/cand/zig/kernels/cuda/dsv41_shard.cu b/zig/kernels/cuda/dsv41_shard.cu
+diff --git a/zig/kernels/cuda/dsv41_shard.cu b/zig/kernels/cuda/dsv41_shard.cu
 new file mode 100644
 index 0000000..c5eabe1
 --- /dev/null
@@ -18415,7 +18415,7 @@ index 0000000..c5eabe1
 +    }
 +}
 +#endif  // TF_DS_EMULATE
-diff --git a/cand/zig/kernels/cuda/router44.cuh b/zig/kernels/cuda/router44.cuh
+diff --git a/zig/kernels/cuda/router44.cuh b/zig/kernels/cuda/router44.cuh
 new file mode 100644
 index 0000000..9cd3d77
 --- /dev/null
@@ -18488,7 +18488,7 @@ index 0000000..9cd3d77
 +    p[0]++;p[1]+=count;p[2]+=units;
 +  }
 +}
-diff --git a/cand/zig/kernels/cuda/wave44.cu b/zig/kernels/cuda/wave44.cu
+diff --git a/zig/kernels/cuda/wave44.cu b/zig/kernels/cuda/wave44.cu
 new file mode 100644
 index 0000000..bf9a809
 --- /dev/null
@@ -18660,7 +18660,7 @@ index 0000000..bf9a809
 +}
 +
 +#include "router44.cuh"
-diff --git a/cand/zig/src/core/cache_refresh_borrow_test.zig b/zig/src/core/cache_refresh_borrow_test.zig
+diff --git a/zig/src/core/cache_refresh_borrow_test.zig b/zig/src/core/cache_refresh_borrow_test.zig
 new file mode 100644
 index 0000000..5f55417
 --- /dev/null
@@ -18873,7 +18873,7 @@ index d9d7406..37fa6f2 100644
  
  /// A backend's own driver for a lone greedy stream (the GPU round), which LaneHost runs while the stream is alone.
 diff --git a/zig/src/core/lane_host.zig b/zig/src/core/lane_host.zig
-index 83b94b8..1c79f1f 100644
+index 83b94b8..949dd46 100644
 --- a/zig/src/core/lane_host.zig
 +++ b/zig/src/core/lane_host.zig
 @@ -1,3 +1,4 @@
@@ -18890,7 +18890,7 @@ index 83b94b8..1c79f1f 100644
  
  pub const LaneHost = struct {
      gpa: Allocator,
-@@ -40,18 +43,315 @@ pub const LaneHost = struct {
+@@ -40,18 +43,317 @@ pub const LaneHost = struct {
      lone_job: ?*Job = null, // the job that driver holds now
      cache: ?*pc.Store = null, // kept prompt states (engine thread only); the backend restores and saves them
      memory: ?api.MemorySource = null, // the backend's memory counts; null: Engine.memory reports none
@@ -18969,6 +18969,8 @@ index 83b94b8..1c79f1f 100644
 +    queue_balance: bool = false,
 +    fresh_text: bool = false,
 +    queue_relief: bool = false,
++    v15_queue_pace: bool = false,
++    v15_vision_cutin: bool = false,
 +    fast_short_admit: bool = false,
 +    admit_deadline: bool = false,
 +    call_prefix: bool = false,
@@ -19213,7 +19215,7 @@ index 83b94b8..1c79f1f 100644
  
      const Mark = struct { at: i96, tokens: u64 };
      const full_retry_ns: i96 = std.time.ns_per_s;
-@@ -68,6 +368,13 @@ pub const LaneHost = struct {
+@@ -68,6 +370,13 @@ pub const LaneHost = struct {
          stream: lanes.Stream = undefined,
          proposer: lanes.SuffixLookup = undefined,
          delivered: usize = 0,
@@ -19227,7 +19229,7 @@ index 83b94b8..1c79f1f 100644
          started: bool = false,
          prefill_sent: bool = false, // a lone driver's prefilled event went out
          began: i96 = 0,
-@@ -75,12 +382,61 @@ pub const LaneHost = struct {
+@@ -75,12 +384,61 @@ pub const LaneHost = struct {
          entry: ?*pc.Entry = null, // the kept state the backend restores, until its prompt pass reports
          marks: []const u32 = &.{}, // where the pass keeps states (gpa-owned)
          kept0: u64 = 0, // the store's kept count when the job looked it up
@@ -19290,7 +19292,7 @@ index 83b94b8..1c79f1f 100644
          }
  
          /// Report a restored prefix or its failed copy; an untouched prefix remains kept.
-@@ -90,14 +446,298 @@ pub const LaneHost = struct {
+@@ -90,14 +448,304 @@ pub const LaneHost = struct {
              const store = job.host.cache orelse return;
              if (!job.started) return;
              job.stream.reuse.saved = null; // the backend restores before its first chunk; a later keep may free it
@@ -19472,6 +19474,12 @@ index 83b94b8..1c79f1f 100644
 +            host.fresh_text = host.queue_balance and std.mem.eql(u8, std.mem.span(v), "1");
 +        if (std.c.getenv("TF_DS_V11_QUEUE_RELIEF")) |v|
 +            host.queue_relief = host.fresh_text and std.mem.eql(u8, std.mem.span(v), "1");
++        if (std.c.getenv("TF_DS_V15_QUEUE_PACE")) |v|
++            host.v15_queue_pace = host.queue_balance and std.mem.eql(u8, std.mem.span(v), "1");
++        if (std.c.getenv("TF_DS_V15_VISION_CUTIN")) |v|
++            host.v15_vision_cutin = host.vision_yield and host.vision_tail_enabled and std.mem.eql(u8, std.mem.span(v), "1");
++        if (host.v15_queue_pace or host.v15_vision_cutin)
++            std.debug.print("V151_HOST_QUEUE_FIX queue_pace={d} vision_cutin={d}\n", .{ @intFromBool(host.v15_queue_pace), @intFromBool(host.v15_vision_cutin) });
 +        if (std.c.getenv("TF_DS_W10_DECODE_COST")) |v| host.decode_cost = std.mem.eql(u8, std.mem.span(v), "1");
 +        if (std.c.getenv("TF_DS_W10_DECODE_RDMA")) |v| host.decode_cost = host.decode_cost or std.mem.eql(u8, std.mem.span(v), "1");
 +        if (std.c.getenv("TF_AI_OPS_SPANS")) |v| {
@@ -19591,7 +19599,7 @@ index 83b94b8..1c79f1f 100644
      }
  
      pub fn start(h: *LaneHost) !void {
-@@ -112,6 +752,21 @@ pub const LaneHost = struct {
+@@ -112,6 +760,21 @@ pub const LaneHost = struct {
          h.mutex.unlock(h.io);
          if (h.thread) |t| t.join();
          h.thread = null;
@@ -19613,7 +19621,7 @@ index 83b94b8..1c79f1f 100644
          h.queued.deinit(h.gpa);
          h.admitted.deinit(h.gpa);
          h.cancels.deinit(h.gpa);
-@@ -120,7 +775,26 @@ pub const LaneHost = struct {
+@@ -120,7 +783,26 @@ pub const LaneHost = struct {
      }
  
      pub fn engine(h: *LaneHost) Engine {
@@ -19641,7 +19649,7 @@ index 83b94b8..1c79f1f 100644
      }
  
      /// The family's queue as a keepalive target, when it set one.
-@@ -146,9 +820,11 @@ pub const LaneHost = struct {
+@@ -146,9 +828,11 @@ pub const LaneHost = struct {
              h.gpa.destroy(job);
              return error.Closed;
          }
@@ -19654,7 +19662,7 @@ index 83b94b8..1c79f1f 100644
              while (at > 0 and h.queued.items[at - 1].request.background) at -= 1;
          }
          h.queued.insert(h.gpa, at, job) catch {
-@@ -183,6 +859,7 @@ pub const LaneHost = struct {
+@@ -183,6 +867,7 @@ pub const LaneHost = struct {
              .decode_tokens_per_second = @as(f64, @floatFromInt(tokens)) / 2.0,
              .prefill_tokens_per_second = if (now - h.prefill_at <= window_ns) h.prefill_rate else 0,
              .preemptions = 0,
@@ -19662,7 +19670,7 @@ index 83b94b8..1c79f1f 100644
              .streams = n,
              .generation_tokens = h.live_generated,
          };
-@@ -209,8 +886,24 @@ pub const LaneHost = struct {
+@@ -209,8 +894,24 @@ pub const LaneHost = struct {
      fn send(h: *LaneHost, job: *Job) void {
          const emitted = job.stream.emitted();
          if (emitted.len > job.delivered) {
@@ -19688,7 +19696,7 @@ index 83b94b8..1c79f1f 100644
              job.delivered = emitted.len;
          }
      }
-@@ -230,11 +923,29 @@ pub const LaneHost = struct {
+@@ -230,11 +931,29 @@ pub const LaneHost = struct {
      }
  
      fn finish(h: *LaneHost, job: *Job, reason: Reason, message: []const u8) void {
@@ -19719,7 +19727,7 @@ index 83b94b8..1c79f1f 100644
          if (job.started) {
              s.deinit(h.gpa);
              job.proposer.deinit();
-@@ -258,12 +969,19 @@ pub const LaneHost = struct {
+@@ -258,12 +977,19 @@ pub const LaneHost = struct {
  
      /// Cancels queued and admitted jobs named since the last round.
      fn takeCancels(h: *LaneHost) void {
@@ -19739,7 +19747,7 @@ index 83b94b8..1c79f1f 100644
                  dropped.append(h.gpa, h.queued.orderedRemove(i)) catch {};
                  break;
              };
-@@ -272,9 +990,12 @@ pub const LaneHost = struct {
+@@ -272,9 +998,12 @@ pub const LaneHost = struct {
          for (dropped.items) |job| h.finish(job, .cancelled, "");
          dropped.deinit(h.gpa);
          for (ids) |id| {
@@ -19753,7 +19761,7 @@ index 83b94b8..1c79f1f 100644
                  h.lock();
                  _ = h.admitted.orderedRemove(i);
                  h.unlock();
-@@ -293,38 +1014,157 @@ pub const LaneHost = struct {
+@@ -293,38 +1022,157 @@ pub const LaneHost = struct {
          h.mutex.unlock(h.io);
      }
  
@@ -19928,7 +19936,7 @@ index 83b94b8..1c79f1f 100644
          h.admitted.append(h.gpa, job) catch {
              h.unlock();
              h.finish(job, .failed, "out of memory");
-@@ -334,7 +1174,7 @@ pub const LaneHost = struct {
+@@ -334,7 +1182,7 @@ pub const LaneHost = struct {
          const r = job.request;
          var reuse: lanes.stream.Reuse = .{};
          // the entry stays alive until the backend restores it: nothing keeps between here and this stream's own pass
@@ -19937,7 +19945,7 @@ index 83b94b8..1c79f1f 100644
              job.entry = l.entry;
              job.kept0 = store.counts.kept;
              job.marks = l.marks;
-@@ -355,145 +1195,951 @@ pub const LaneHost = struct {
+@@ -355,145 +1203,955 @@ pub const LaneHost = struct {
              .think_close = r.think_close,
              .think_end = if (r.think_end) |t| t else -1,
              .loop_guard = r.loop_guard,
@@ -20031,8 +20039,12 @@ index 83b94b8..1c79f1f 100644
 +            // Native fillOpen still verifies the actual restored prefix and refuses a cold fallback.
 +            if (!fair_child) job.stream.cut_in_limit = h.cached_fill_limit;
 +            job.stream.fresh_text_loan = fair_child and fresh;
++            const short_img_cutin = h.v15_vision_cutin and h.filling.?.request.images.len == 0 and
++                r.images.len != 0 and r.prompt.len <= @min(2048, h.core.cut_in) and
++                !r.background and r.structure == null and
++                fitsColdImages(r.images, r.prompt.len, h.vision_tail_enabled);
 +            if (!fresh and fair_child and h.vision_yield and (h.filling.?.request.images.len != 0 or h.queue_relief) and
-+                (r.images.len != 0 or r.prompt.len > @min(2048, h.core.cut_in)))
++                ((r.images.len != 0 and !short_img_cutin) or r.prompt.len > @min(2048, h.core.cut_in)))
 +                job.stream.cut_in_limit = h.visionTailLimit();
 +            h.core.filling = null;
 +            h.core.fill_first = h.core.fill_chunks;
@@ -20974,7 +20986,7 @@ index 83b94b8..1c79f1f 100644
          h.unlock();
          return false;
      }
-@@ -525,49 +2171,965 @@ pub const LaneHost = struct {
+@@ -525,49 +2183,988 @@ pub const LaneHost = struct {
          };
      }
  
@@ -21762,16 +21774,36 @@ index 83b94b8..1c79f1f 100644
 +    // pressure advance every two, only with one live, runnable decoder.
 +    fn advanceEarly(h: *LaneHost, parent: *Job) bool {
 +        const e = h.core;
++        const multi_ok = h.v15_queue_pace and
++            parent.request.prompt.len -| parent.stream.cached > 24576 and
++            e.activeCount() >= 1 and e.runnableCount() >= 1;
 +        if (!h.queue_balance or e.fill_rounds != 4 or e.rounds_since != 2 or
 +            e.cfg.fair_chunk_rows != 128 or e.fill_chunks != 1 or e.filling != &parent.stream or
 +            parent.stream.cut_in_limit != 0 or (h.parked_fill != null and !parent.stream.fresh_text_loan) or parent.entry != null or
 +            parent.request.prompt.len -| parent.stream.cached <= 8192 or
-+            e.activeCount() != 1 or e.runnableCount() != 1) return false;
++            (!multi_ok and (e.activeCount() != 1 or e.runnableCount() != 1))) return false;
 +        h.lock();
 +        defer h.unlock();
 +        return !h.closing and !h.finishingPeer(parent) and (h.queued.items.len > 0 or parent.stream.fresh_text_loan) and
 +            h.lp_pending == null and h.cancels.items.len == 0;
 +    }
++
++    fn fitsColdImages(images: []const lanes.stream.Image, len: usize, enabled: bool) bool {
++        if (!enabled or images.len == 0 or len == 0) return false;
++        var end: usize = 0;
++        var rows: usize = 0;
++        var count: usize = 0;
++        for (images) |img| {
++            if (img.at < end or img.tokens == 0) return false;
++            end = @as(usize, img.at) + img.tokens;
++            if (end > len) return false;
++            rows += img.tokens;
++            count += 1;
++            if (rows > lanes.stream.tail_image_rows or count > lanes.stream.tail_image_count) return false;
++        }
++        return true;
++    }
++
 +
 +    fn coveredTail(r: *const Request, at: usize, limit: usize, allow_images: bool) bool {
 +        if (!cacheable(r) or at == 0 or at > r.prompt.len or r.prompt.len - at > limit) return false;
@@ -21805,8 +21837,11 @@ index 83b94b8..1c79f1f 100644
 +        const choice = for (h.queued.items[0..@min(8, h.queued.items.len)], 0..) |j, i| {
 +            const r = j.request;
 +            if (j.wait_for_fill or j.full_wait != null or r.prompt.len == 0) continue;
-+            if (text_owner and (r.images.len != 0 or r.background or r.structure != null)) continue;
-+            if (r.images.len == 0 and r.prompt.len <= @min(2048, h.core.cut_in)) break i;
++            const short_img_ok = text_owner and h.v15_vision_cutin and r.images.len != 0 and
++                r.prompt.len <= @min(2048, h.core.cut_in) and !r.background and r.structure == null and
++                fitsColdImages(r.images, r.prompt.len, h.vision_tail_enabled);
++            if (text_owner and ((r.images.len != 0 and !short_img_ok) or r.background or r.structure != null)) continue;
++            if ((r.images.len == 0 or short_img_ok) and r.prompt.len <= @min(2048, h.core.cut_in)) break i;
 +            if (warm != null or !cacheable(r)) continue;
 +            const store = h.cache orelse continue;
 +            const entry = store.findScoped(keyOf(r), r.chunks, lookupScope(h, r)) orelse continue;
@@ -21972,7 +22007,7 @@ index 83b94b8..1c79f1f 100644
              var i: usize = 0;
              while (i < h.admitted.items.len) {
                  const job = h.admitted.items[i];
-@@ -577,12 +3139,14 @@ pub const LaneHost = struct {
+@@ -577,12 +3174,14 @@ pub const LaneHost = struct {
                      h.unlock();
                  } else i += 1;
              }
@@ -21987,7 +22022,7 @@ index 83b94b8..1c79f1f 100644
          h.lock();
          const jobs = h.gpa.dupe(*Job, h.admitted.items) catch &.{};
          h.admitted.clearRetainingCapacity();
-@@ -600,75 +3164,401 @@ pub const LaneHost = struct {
+@@ -600,61 +3199,387 @@ pub const LaneHost = struct {
          for (h.admitted.items) |job| h.cancels.append(h.gpa, job.id) catch {};
          h.unlock();
          h.takeCancels();
@@ -22043,34 +22078,12 @@ index 83b94b8..1c79f1f 100644
 -                if (d) |r| return r;
 -                std.Io.sleep(std.testing.io, .fromMilliseconds(1), .awake) catch {};
 -            }
--        }
--    };
--    const prompt = [_]u32{ 3, 1, 4, 1, 5, 9, 2, 6 };
--    var box: Box = .{};
--    defer box.tokens.deinit(gpa);
--    const request: Request = .{ .prompt = &prompt, .max_tokens = 24 };
--    const e = host.engine();
--    try e.submit(1, &request, .{ .ctx = &box, .event = Box.event });
--    try std.testing.expectEqual(Reason.length, box.wait());
--    var history: std.ArrayList(u32) = .empty;
--    defer history.deinit(gpa);
--    try history.appendSlice(gpa, &prompt);
--    for (box.tokens.items) |t| {
--        try std.testing.expectEqual(lanes.fake.next(history.items, null, history.items.len), t);
--        try history.append(gpa, t);
 +    core.policy = .serial;
 +    var host = LaneHost.init(gpa, std.testing.io, &core, .{ .lanes = 8 });
 +    defer {
 +        host.closeAll();
 +        host.stop();
-     }
--    try std.testing.expectEqual(@as(usize, 24), box.tokens.items.len);
--    var gone: Box = .{};
--    defer gone.tokens.deinit(gpa);
--    const long: Request = .{ .prompt = &prompt, .max_tokens = 100000 };
--    try e.submit(2, &long, .{ .ctx = &gone, .event = Box.event });
--    e.cancel(2);
--    try std.testing.expectEqual(Reason.cancelled, gone.wait());
++    }
 +    const r: Request = .{ .prompt = &.{ 1, 2, 3 }, .max_tokens = 2, .drafts = false };
 +    try host.engine().submit(71, &r, .{ .ctx = &target, .event = probe.event });
 +    _ = host.admitOne();
@@ -22081,11 +22094,7 @@ index 83b94b8..1c79f1f 100644
 +    try std.testing.expectEqual(@as(usize, 0), core.live.items.len);
 +    try std.testing.expectEqual(@as(usize, 0), target.lanes.count());
 +}
- 
--    const CancelPrefill = struct {
--        engine: Engine,
--        id: Id,
--        at: usize,
++
 +test "cold bundle excludes cut, cache and precision transitions" {
 +    var ids: [256]u32 = @splat(3);
 +    var r: Request = .{ .prompt = ids[0..128], .max_tokens = 256 };
@@ -22104,10 +22113,7 @@ index 83b94b8..1c79f1f 100644
 +    r.background = true;
 +    try std.testing.expect(!LaneHost.bundleShape(&r, 0));
 +}
- 
--        fn call(ctx: *anyopaque, _: *lanes.Stream, chunk: usize) void {
--            const c: *@This() = @ptrCast(@alignCast(ctx));
--            if (chunk == c.at) c.engine.cancel(c.id);
++
 +test "cold bundle keeps streaming leader, stops at first unfit member and retries in order" {
 +    const probe = @import("cache_refresh_borrow_test.zig");
 +    const Capture = struct {
@@ -22120,8 +22126,21 @@ index 83b94b8..1c79f1f 100644
 +            const target: *lanes.fake.Fake = @ptrCast(@alignCast(ptr));
 +            for (batch) |s| try target.backend().vtable.prefill(ptr, s);
 +            if (cb.wanted(cb.ptr)) try cb.run(cb.ptr);
-+        }
-+    };
+         }
+     };
+-    const prompt = [_]u32{ 3, 1, 4, 1, 5, 9, 2, 6 };
+-    var box: Box = .{};
+-    defer box.tokens.deinit(gpa);
+-    const request: Request = .{ .prompt = &prompt, .max_tokens = 24 };
+-    const e = host.engine();
+-    try e.submit(1, &request, .{ .ctx = &box, .event = Box.event });
+-    try std.testing.expectEqual(Reason.length, box.wait());
+-    var history: std.ArrayList(u32) = .empty;
+-    defer history.deinit(gpa);
+-    try history.appendSlice(gpa, &prompt);
+-    for (box.tokens.items) |t| {
+-        try std.testing.expectEqual(lanes.fake.next(history.items, null, history.items.len), t);
+-        try history.append(gpa, t);
 +    const gpa = std.testing.allocator;
 +    var cfg = try lanes.Config.init(gpa, .{ .exact_width = 8, .hidden_rows = true }, 8, 7);
 +    defer cfg.deinit(gpa);
@@ -22138,7 +22157,9 @@ index 83b94b8..1c79f1f 100644
 +    defer {
 +        h.closeAll();
 +        h.stop();
-+    }
+     }
+-    try std.testing.expectEqual(@as(usize, 24), box.tokens.items.len);
+-    var gone: Box = .{};
 +    h.pack_prefill_en = false;
 +    h.cold_bundle = true;
 +    h.flush_pack = true;
@@ -22429,24 +22450,10 @@ index 83b94b8..1c79f1f 100644
 +    }
 +    try std.testing.expectEqual(@as(usize, 24), box.tokens.items.len);
 +    var gone: Box = .{};
-+    defer gone.tokens.deinit(gpa);
-+    const long: Request = .{ .prompt = &prompt, .max_tokens = 100000 };
-+    try e.submit(2, &long, .{ .ctx = &gone, .event = Box.event });
-+    e.cancel(2);
-+    try std.testing.expectEqual(Reason.cancelled, gone.wait());
-+
-+    const CancelPrefill = struct {
-+        engine: Engine,
-+        id: Id,
-+        at: usize,
-+
-+        fn call(ctx: *anyopaque, _: *lanes.Stream, chunk: usize) void {
-+            const c: *@This() = @ptrCast(@alignCast(ctx));
-+            if (chunk == c.at) c.engine.cancel(c.id);
-         }
-     };
-     const chunked_prompt = [_]u32{ 8, 6, 7, 5, 3, 0, 9, 2, 1, 4 };
-@@ -707,4 +3597,2266 @@ test "a lane host serves the core's own tokens, in order, and cancels between ro
+     defer gone.tokens.deinit(gpa);
+     const long: Request = .{ .prompt = &prompt, .max_tokens = 100000 };
+     try e.submit(2, &long, .{ .ctx = &gone, .event = Box.event });
+@@ -707,4 +3632,2343 @@ test "a lane host serves the core's own tokens, in order, and cancels between ro
      try std.testing.expectEqual(@as(usize, 0), target.lanes.count());
  }
  
@@ -24714,6 +24721,83 @@ index 83b94b8..1c79f1f 100644
 +        try t.expect(core.drafted > drafted);
 +    }
 +}
++
++
++test "v1.5.1 advanceEarly multi-decoder pacing and short vision cut-in ahead of text owner" {
++    const probe = @import("cache_refresh_borrow_test.zig");
++    const a = std.testing.allocator;
++    var cfg = try lanes.Config.init(a, .{ .exact_width = 8, .hidden_rows = true, .streams_exact = true,
++        .max_streams = 8, .fair_chunk_rows = 128 }, 8, 7);
++    defer cfg.deinit(a);
++    var target: lanes.fake.Fake = .{ .gpa = a, .prefill_chunks = 4 };
++    defer target.deinit();
++    var clock: lanes.fake.FixedClock = .{};
++    var core = lanes.Engine.init(a, &cfg, target.backend(), clock.clock());
++    defer core.deinit();
++    core.cut_in = 8192;
++    core.cut_in_reuse = true;
++    var h: LaneHost = .{ .gpa = a, .io = std.testing.io, .core = &core, .info_ = .{ .lanes = 8 }, .pack_prefill_en = false };
++    defer { h.closeAll(); h.stop(); }
++    h.enableFair("1");
++    h.vision_yield = true;
++    h.vision_tail_enabled = true;
++    h.queue_balance = true;
++    h.fresh_text = true;
++    h.queue_relief = true;
++    h.v15_queue_pace = true;
++    h.v15_vision_cutin = true;
++
++    const ids: [32768]u32 = @splat(9);
++    const short_ids = ids[0..1020];
++    const imgs = [_]api.Image{.{ .at = 64, .tokens = 256, .bytes = "" }};
++    const dec_req: Request = .{ .prompt = ids[0..32], .drafts = false, .max_tokens = 128 };
++    const long_req: Request = .{ .prompt = &ids, .drafts = false, .max_tokens = 8 };
++    const vis_req: Request = .{ .prompt = short_ids, .images = &imgs, .drafts = false, .max_tokens = 8 };
++    const sink: Sink = .{ .ctx = &target, .event = probe.event };
++
++    // 1. Short cold vision request cuts in ahead of a parked 32K text fill without cut_in_limit.
++    try h.engine().submit(1, &long_req, sink);
++    _ = h.admitOne();
++    const owner = h.filling.?;
++    try h.engine().submit(2, &vis_req, sink);
++    h.fairTurn();
++    try std.testing.expect(h.parked_fill == owner and h.filling.?.id == 2);
++    try std.testing.expectEqual(@as(usize, 0), h.filling.?.stream.cut_in_limit);
++    for (0..4) |_| h.fairTurn();
++    try std.testing.expect(h.filling == owner and h.parked_fill == null);
++    const big_imgs = [_]api.Image{.{ .at = 64, .tokens = 4097, .bytes = "" }};
++    try std.testing.expect(!LaneHost.fitsColdImages(&big_imgs, 5000, true));
++    try std.testing.expect(!LaneHost.fitsColdImages(&imgs, 1020, false));
++
++    // 2. advanceEarly fires with 2 active runnable decoders when v15_queue_pace=true and remaining > 24K.
++    h.v15_vision_cutin = false;
++    var s_a: lanes.Stream = owner.stream;
++    s_a.id = "a";
++    s_a.prompt_len = 32;
++    s_a.max_new = 128;
++    s_a.finished = false;
++    s_a.paused = false;
++    s_a.pending = 1;
++    s_a.context = .empty;
++    s_a.force = .empty;
++    var s_b: lanes.Stream = s_a;
++    s_b.id = "b";
++    try core.live.append(a, &s_a);
++    try core.live.append(a, &s_b);
++    defer { _ = core.live.pop(); _ = core.live.pop(); }
++    try h.engine().submit(10, &dec_req, sink); // queued > 0
++    core.rounds_since = 2;
++    core.fill_rounds = 4;
++    core.fill_chunks = 1;
++    core.filling = &owner.stream;
++    try std.testing.expect(h.advanceEarly(owner));
++    h.v15_queue_pace = false;
++    try std.testing.expect(!h.advanceEarly(owner));
++    h.v15_queue_pace = true;
++    owner.stream.cached = 16384; // remaining 16384 <= 24576 -> false for multi-decoder
++    try std.testing.expect(!h.advanceEarly(owner));
++    owner.stream.cached = 0;
++}
 diff --git a/zig/src/core/lane_host_reuse_test.zig b/zig/src/core/lane_host_reuse_test.zig
 index 060971d..c0b9e8d 100644
 --- a/zig/src/core/lane_host_reuse_test.zig
@@ -24870,7 +24954,7 @@ index 1d175eb..7e20e48 100644
                  next = @intCast(row);
                  break;
              }
-diff --git a/cand/zig/src/core/lanes/admission_observation.zig b/zig/src/core/lanes/admission_observation.zig
+diff --git a/zig/src/core/lanes/admission_observation.zig b/zig/src/core/lanes/admission_observation.zig
 new file mode 100644
 index 0000000..667b2e3
 --- /dev/null
@@ -25104,7 +25188,7 @@ index b7ef5b3..38789bc 100644
      };
  
      pub fn prefill(b: Backend, s: *Stream) !void {
-diff --git a/cand/zig/src/core/lanes/call_gate.zig b/zig/src/core/lanes/call_gate.zig
+diff --git a/zig/src/core/lanes/call_gate.zig b/zig/src/core/lanes/call_gate.zig
 new file mode 100644
 index 0000000..96541e3
 --- /dev/null
@@ -25431,7 +25515,7 @@ index 4f677df..99ad73f 100644
      const a = std.testing.allocator;
      var original = try Config.init(a, .{}, 8, 7);
      defer original.deinit(a);
-diff --git a/cand/zig/src/core/lanes/cycle_price.zig b/zig/src/core/lanes/cycle_price.zig
+diff --git a/zig/src/core/lanes/cycle_price.zig b/zig/src/core/lanes/cycle_price.zig
 new file mode 100644
 index 0000000..0d88a65
 --- /dev/null
@@ -25691,7 +25775,7 @@ index 015136a..71968ba 100644
      p: []f64,
      rounds: u64 = 0,
      plain: ?u64 = null,
-diff --git a/cand/zig/src/core/lanes/dfpmi.zig b/zig/src/core/lanes/dfpmi.zig
+diff --git a/zig/src/core/lanes/dfpmi.zig b/zig/src/core/lanes/dfpmi.zig
 new file mode 100644
 index 0000000..2222fd0
 --- /dev/null
@@ -26903,7 +26987,7 @@ index 490a7d0..e2aed45 100644
              defer x.gpa.free(parents);
              for (0..l.rows.items.len) |r| {
                  // each row reads the cache and its own path from the pending row
-diff --git a/cand/zig/src/core/lanes/json_fsm.zig b/zig/src/core/lanes/json_fsm.zig
+diff --git a/zig/src/core/lanes/json_fsm.zig b/zig/src/core/lanes/json_fsm.zig
 new file mode 100644
 index 0000000..57a42e4
 --- /dev/null
@@ -29899,7 +29983,7 @@ index f5306cf..cfb5cda 100644
 +    routePrefixes(&mcounts, &.{ &p0, &pa, &pb, &pc }, &.{ r0, ra, rb, rc }, &table, 0.0, 6);
 +    try std.testing.expectEqualSlices(u32, &.{ 0, 0, 1, 1 }, &mcounts);
 +}
-diff --git a/cand/zig/src/core/lanes/yield_observation.zig b/zig/src/core/lanes/yield_observation.zig
+diff --git a/zig/src/core/lanes/yield_observation.zig b/zig/src/core/lanes/yield_observation.zig
 new file mode 100644
 index 0000000..b0209bc
 --- /dev/null
@@ -31782,7 +31866,7 @@ index 1653227..6344ce5 100644
      /// The smallest value of constexpr `name` at or above `at_least` among `function`'s variants.
      pub fn smallestConst(self: *const Set, function: []const u8, name: []const u8, at_least: i64) ?i64 {
          var best: ?i64 = null;
-diff --git a/cand/zig/src/cuda/attic.zig b/zig/src/cuda/attic.zig
+diff --git a/zig/src/cuda/attic.zig b/zig/src/cuda/attic.zig
 new file mode 100644
 index 0000000..8497319
 --- /dev/null
@@ -32271,7 +32355,7 @@ index dc1cf52..f29d1d3 100644
      _ = launch;
      _ = abi;
      _ = aot;
-diff --git a/cand/zig/src/families/dsv41/chain58.zig b/zig/src/families/dsv41/chain58.zig
+diff --git a/zig/src/families/dsv41/chain58.zig b/zig/src/families/dsv41/chain58.zig
 new file mode 100644
 index 0000000..8824201
 --- /dev/null
@@ -32748,7 +32832,7 @@ index c8c0c81..b72df71 100644
          .layers = try int(o, "num_hidden_layers"),
          .draft_layers = try int(o, "num_nextn_predict_layers"),
          .hidden = try int(o, "hidden_size"),
-diff --git a/cand/zig/src/families/dsv41/cover50.zig b/zig/src/families/dsv41/cover50.zig
+diff --git a/zig/src/families/dsv41/cover50.zig b/zig/src/families/dsv41/cover50.zig
 new file mode 100644
 index 0000000..b4a2e76
 --- /dev/null
@@ -33366,7 +33450,7 @@ index 0411372..990580a 100644
      /// torch.matmul of x [rows, k] fp32 (row-major) and w [n, k] fp32 transposed: out [rows, n] fp32, as torch issues
      /// it (column-major C^T = W x^T: transa T, transb N, m = n, n = rows, lda = ldb = k, ldc = n, alpha 1, beta 0).
      pub fn xwT(b: *const Blas, x: u64, w: u64, out: u64, rows: usize, k: usize, n: usize) Error!void {
-diff --git a/cand/zig/src/families/dsv41/decision_logits.zig b/zig/src/families/dsv41/decision_logits.zig
+diff --git a/zig/src/families/dsv41/decision_logits.zig b/zig/src/families/dsv41/decision_logits.zig
 new file mode 100644
 index 0000000..1489c23
 --- /dev/null
@@ -33547,7 +33631,7 @@ index 0000000..1489c23
 +        if (std.c.linkat(self.dir, tmp, self.dir, "decision.f32", 0) == 0) _ = std.c.fsync(self.dir);
 +    }
 +};
-diff --git a/cand/zig/src/families/dsv41/decode_cost.zig b/zig/src/families/dsv41/decode_cost.zig
+diff --git a/zig/src/families/dsv41/decode_cost.zig b/zig/src/families/dsv41/decode_cost.zig
 new file mode 100644
 index 0000000..dce800b
 --- /dev/null
@@ -33803,7 +33887,7 @@ index 0000000..dce800b
 +        t.resume_step = 0;
 +    }
 +};
-diff --git a/cand/zig/src/families/dsv41/dflash_block.zig b/zig/src/families/dsv41/dflash_block.zig
+diff --git a/zig/src/families/dsv41/dflash_block.zig b/zig/src/families/dsv41/dflash_block.zig
 new file mode 100644
 index 0000000..bd79135
 --- /dev/null
@@ -37682,7 +37766,7 @@ index 908b3c1..980ab59 100644
 +    refAll(pool_geometry);
      refAll(lanes);
  }
-diff --git a/cand/zig/src/families/dsv41/eagle3_block.zig b/zig/src/families/dsv41/eagle3_block.zig
+diff --git a/zig/src/families/dsv41/eagle3_block.zig b/zig/src/families/dsv41/eagle3_block.zig
 new file mode 100644
 index 0000000..60482d4
 --- /dev/null
@@ -39976,7 +40060,7 @@ index d912c90..ae5e60f 100644
  
  /// prefill.matmul without a bias (no DeepSeek-V4.1 linear has one): out [M, N] (row stride os elements) =
  /// x [M, K] (row stride ldx) @ W, the prompt path's arithmetic.
-diff --git a/cand/zig/src/families/dsv41/exl3_x3gm.zig b/zig/src/families/dsv41/exl3_x3gm.zig
+diff --git a/zig/src/families/dsv41/exl3_x3gm.zig b/zig/src/families/dsv41/exl3_x3gm.zig
 new file mode 100644
 index 0000000..039eb93
 --- /dev/null
@@ -41758,7 +41842,7 @@ index 0000000..039eb93
 +    try t.expectEqual(@as(usize, 24), planGrid(8064 * 7, 24));
 +    try t.expectEqual(@as(usize, 48), planGrid(8192 * 7, 64));
 +}
-diff --git a/cand/zig/src/families/dsv41/g37.zig b/zig/src/families/dsv41/g37.zig
+diff --git a/zig/src/families/dsv41/g37.zig b/zig/src/families/dsv41/g37.zig
 new file mode 100644
 index 0000000..472f189
 --- /dev/null
@@ -41960,7 +42044,7 @@ index 0000000..472f189
 +    try trace.capture(&host, Host.gather, 46, &windows, &out, 4, true);
 +    try std.testing.expect(trace.step == null and host.reads == 3);
 +}
-diff --git a/cand/zig/src/families/dsv41/graph_cache.zig b/zig/src/families/dsv41/graph_cache.zig
+diff --git a/zig/src/families/dsv41/graph_cache.zig b/zig/src/families/dsv41/graph_cache.zig
 new file mode 100644
 index 0000000..5566507
 --- /dev/null
@@ -42086,7 +42170,7 @@ index 0000000..5566507
 +    try std.testing.expectEqual(@as(usize, 128), c.count());
 +    try std.testing.expectEqual(@as(u64, 472), c.evicted);
 +}
-diff --git a/cand/zig/src/families/dsv41/graph_fallback.zig b/zig/src/families/dsv41/graph_fallback.zig
+diff --git a/zig/src/families/dsv41/graph_fallback.zig b/zig/src/families/dsv41/graph_fallback.zig
 new file mode 100644
 index 0000000..0cbc1be
 --- /dev/null
@@ -42248,7 +42332,7 @@ index 0000000..0cbc1be
 +test {
 +    _ = @import("graph_fallback_test.zig");
 +}
-diff --git a/cand/zig/src/families/dsv41/graph_fallback_test.zig b/zig/src/families/dsv41/graph_fallback_test.zig
+diff --git a/zig/src/families/dsv41/graph_fallback_test.zig b/zig/src/families/dsv41/graph_fallback_test.zig
 new file mode 100644
 index 0000000..b20063a
 --- /dev/null
@@ -42620,7 +42704,7 @@ index 0000000..b20063a
 +    try std.testing.expectEqual(@as(u32, 1), f.calls.get(.begin));
 +    try std.testing.expectEqual(@as(u32, 2), site.eager_runs);
 +}
-diff --git a/cand/zig/src/families/dsv41/guard51.zig b/zig/src/families/dsv41/guard51.zig
+diff --git a/zig/src/families/dsv41/guard51.zig b/zig/src/families/dsv41/guard51.zig
 new file mode 100644
 index 0000000..29f7ace
 --- /dev/null
@@ -42699,7 +42783,7 @@ index 0000000..29f7ace
 +        }
 +    }
 +}
-diff --git a/cand/zig/src/families/dsv41/io_window.zig b/zig/src/families/dsv41/io_window.zig
+diff --git a/zig/src/families/dsv41/io_window.zig b/zig/src/families/dsv41/io_window.zig
 new file mode 100644
 index 0000000..182e887
 --- /dev/null
@@ -42859,7 +42943,7 @@ index 0000000..182e887
 +    try std.testing.expect(!t.active);
 +}
 diff --git a/zig/src/families/dsv41/lanes.zig b/zig/src/families/dsv41/lanes.zig
-index b9a4c0e..11efbae 100644
+index b9a4c0e..44d3fc6 100644
 --- a/zig/src/families/dsv41/lanes.zig
 +++ b/zig/src/families/dsv41/lanes.zig
 @@ -1,3 +1,4 @@
@@ -43087,7 +43171,7 @@ index b9a4c0e..11efbae 100644
      }
  };
  
-@@ -152,22 +284,831 @@ fn markEnds(marks: []const u32, at: usize) bool {
+@@ -152,22 +284,847 @@ fn markEnds(marks: []const u32, at: usize) bool {
      return false;
  }
  
@@ -43626,6 +43710,22 @@ index b9a4c0e..11efbae 100644
 +// Image rows already run as single 2K panels. Expose the last complete
 +// panel to the ordinary save hook without splitting a panel, changing a
 +// history mark or letting another request overwrite live image state.
++fn fitsColdImages(images: []const lanes.stream.Image, len: usize, enabled: bool) bool {
++    if (!enabled or images.len == 0 or len == 0) return false;
++    var end: usize = 0;
++    var rows: usize = 0;
++    var count: usize = 0;
++    for (images) |img| {
++        if (img.at < end or img.tokens == 0) return false;
++        end = @as(usize, img.at) + img.tokens;
++        if (end > len) return false;
++        rows += img.tokens;
++        count += 1;
++        if (rows > lanes.stream.tail_image_rows or count > lanes.stream.tail_image_count) return false;
++    }
++    return true;
++}
++
 +fn visionBoundary(enabled: bool, start: usize, last: usize, replay: usize, images: []const lanes.stream.Image) usize {
 +    if (!enabled or images.len == 0 or start >= last or last > replay or
 +        start % model.chunk_rows != 0 or last % model.chunk_rows != 0) return 0;
@@ -43923,7 +44023,7 @@ index b9a4c0e..11efbae 100644
  }
  
  test "a placement leaves a kept state room to grow while one fits so" {
-@@ -192,11 +1133,15 @@ test "a kept state's tail stays free while a placement fits elsewhere" {
+@@ -192,11 +1149,15 @@ test "a kept state's tail stays free while a placement fits elsewhere" {
  
  /// Whether, with an extent of `size` at `b` taken besides `used`, another extent of `size` still fits in [0, cap).
  pub fn roomAfter(gpa: std.mem.Allocator, used: []const [2]usize, b: usize, size: usize, cap: usize) !bool {
@@ -43940,7 +44040,7 @@ index b9a4c0e..11efbae 100644
  }
  
  test "a copy that fills the pool leaves no room for another request of its size" {
-@@ -213,8 +1158,20 @@ test "a copy that fills the pool leaves no room for another request of its size"
+@@ -213,8 +1174,20 @@ test "a copy that fills the pool leaves no room for another request of its size"
  }
  
  pub fn place(used: []const [2]usize, size: usize, cap: usize) ?usize {
@@ -43961,7 +44061,7 @@ index b9a4c0e..11efbae 100644
          var clash: ?usize = null;
          for (used) |u| {
              if (base < u[1] and u[0] < base + size) clash = @max(clash orelse 0, u[1]);
-@@ -262,41 +1219,719 @@ pub fn parseMs(a: std.mem.Allocator, text: []const u8) ![]const f64 {
+@@ -262,41 +1235,719 @@ pub fn parseMs(a: std.mem.Allocator, text: []const u8) ![]const f64 {
  }
  
  /// A stream's place in the pool and the drafts it holds.
@@ -43974,17 +44074,8 @@ index b9a4c0e..11efbae 100644
 -    confs: [draft.max_block]f32 = undefined,
 -    nheld: usize = 0,
 -};
- 
+-
 -extern "c" fn exp(x: f64) f64;
-+/// BEAST Phase 7.4 / R26: 4-slot associative backward-scored context suffix matcher (0.00 ms draft, up to 31 quantized tokens).
-+const PldIndex = struct {
-+    const cap: usize = 4096;
-+    const mask: usize = cap - 1;
-+    const ways: usize = 4;
-+    key: [cap][ways]u64 = @splat(@splat(0)),
-+    pos: [cap][ways]u32 = @splat(@splat(0)),
-+    rr: [cap]u8 = @splat(0),
-+    built_len: usize = 0,
  
 -/// A kept prompt state (the prompt cache's saved state, kept at a chunk end the prompt pass reached before its
 -/// replay): the slot's own part on the device (Model.snapCopy), and the extent its compressed rows stay in,
@@ -43999,6 +44090,18 @@ index b9a4c0e..11efbae 100644
 -    wanted: u64 = 0, // when a request first waited for the live stream that holds these rows (placeKept; 0: none)
 -    end: usize = 0, // the extent end of the stream that kept it (placement holds [base, end) back while room allows)
 -};
++/// BEAST Phase 7.4 / R26: 4-slot associative backward-scored context suffix matcher (0.00 ms draft, up to 31 quantized tokens).
++const PldIndex = struct {
++    const cap: usize = 4096;
++    const mask: usize = cap - 1;
++    const ways: usize = 4;
++    key: [cap][ways]u64 = @splat(@splat(0)),
++    pos: [cap][ways]u32 = @splat(@splat(0)),
++    rr: [cap]u8 = @splat(0),
++    built_len: usize = 0,
+ 
+-/// Kept states this long or longer say so in the log when they go stale (their prompts then run again from 0).
+-const note_rows = 32 * model.chunk_rows;
 +    fn reset(self: *PldIndex) void {
 +        @memset(&self.key, @splat(0));
 +        @memset(&self.pos, @splat(0));
@@ -44006,8 +44109,9 @@ index b9a4c0e..11efbae 100644
 +        self.built_len = 0;
 +    }
  
--/// Kept states this long or longer say so in the log when they go stale (their prompts then run again from 0).
--const note_rows = 32 * model.chunk_rows;
+-fn noteStale(sn: *const Snap, why: []const u8) void {
+-    if (sn.at >= note_rows) std.log.info("dsv41: the kept state of {d} tokens at {d} goes stale: {s}", .{ sn.at, sn.base, why });
+-}
 +    fn hash5(a: i32, b: i32, c: i32, d: i32, e: i32) u64 {
 +        var h: u64 = 0x9e3779b97f4a7c15;
 +        inline for ([_]i32{ a, b, c, d, e }) |v| {
@@ -44015,10 +44119,7 @@ index b9a4c0e..11efbae 100644
 +        }
 +        return if (h == 0) 1 else h;
 +    }
- 
--fn noteStale(sn: *const Snap, why: []const u8) void {
--    if (sn.at >= note_rows) std.log.info("dsv41: the kept state of {d} tokens at {d} goes stale: {s}", .{ sn.at, sn.base, why });
--}
++
 +    fn ingest(self: *PldIndex, seq: []const i32) void {
 +        if (seq.len < self.built_len) self.reset();
 +        if (seq.len < 5) {
@@ -44039,9 +44140,7 @@ index b9a4c0e..11efbae 100644
 +        }
 +        self.built_len = seq.len;
 +    }
- 
--/// A prompt pass between its pieces: the chunk it runs next and what its chunk loop reads.
--const Fill = struct { s: *const lanes.Stream, slot: usize, len: usize, replay: usize, last_end: usize, start: usize, head: bool = false };
++
 +    fn matchTail(self: *PldIndex, seq: []const i32, cur_tok: u32, out: []u32) usize {
 +        self.ingest(seq);
 +        if (seq.len < 4 or out.len == 0) return 0;
@@ -44700,8 +44799,9 @@ index b9a4c0e..11efbae 100644
 +fn noteStale(sn: *const Snap, why: []const u8) void {
 +    if (sn.at >= note_rows) std.log.info("dsv41: the kept state of {d} tokens at {d} goes stale: {s}", .{ sn.at, sn.base, why });
 +}
-+
-+/// A prompt pass between its pieces: the chunk it runs next and what its chunk loop reads.
+ 
+ /// A prompt pass between its pieces: the chunk it runs next and what its chunk loop reads.
+-const Fill = struct { s: *const lanes.Stream, slot: usize, len: usize, replay: usize, last_end: usize, start: usize, head: bool = false };
 +const Fill = struct { s: *const lanes.Stream, slot: usize, len: usize, replay: usize, last_end: usize, start: usize, compute_end: usize = 0, resumed_at: usize = 0, fine_mode: bool = false, head: bool = false, keep_short_end: bool = false, keep_role_pair: bool = false, assistant_mark: bool = false, restored_short: bool = false, lent_text: bool = false };
 +
 +fn shouldSaveDecodeSuffix(resumed_at: usize, start: usize, last_end: usize, len: usize) bool {
@@ -44711,7 +44811,7 @@ index b9a4c0e..11efbae 100644
  
  /// How long a request waits for the live stream that holds the kept state it resumes from to end (then it resumes
  /// in place and every kept state stays) before other kept states give their room for a copy of it.
-@@ -305,54 +1940,741 @@ const held_wait_ns: u64 = 10 * std.time.ns_per_s;
+@@ -305,54 +1956,755 @@ const held_wait_ns: u64 = 10 * std.time.ns_per_s;
  /// First tokens a handle names (each prompt's draw, read back right after its prefill).
  const ring = 1024;
  
@@ -44925,6 +45025,7 @@ index b9a4c0e..11efbae 100644
 +    vision_yield: bool = false,
 +    vision_tail_enabled: bool = false,
 +    parked_panel: bool = false,
++    v15_vision_cutin: bool = false,
 +    single_frame_chat: bool = false,
 +    whole_terminal: bool = false,
 +    assistant_mark: bool = false,
@@ -44981,6 +45082,7 @@ index b9a4c0e..11efbae 100644
      paused: ?Fill = null, // the pass a short prompt cut into (lanes' cut_in), resumed by its next piece
 +    part_cap: usize = 0, // shard.part when TF_DS_KV_SHARD=1 (0: full pool_cap)
 +    concurrent_chunk_rows: usize = 512, // C=2..8 adaptive prefill chunk cap when >1 stream active (0 = off)
++    long_conc_chunk: usize = 0, // v1.5.1: wider chunk cap for >24K text fills under decode (0, 256, 512, 1024)
 +    solo_short_max: usize = 0,
 +    bg_chunk_rows: usize = 0,
  
@@ -45024,6 +45126,18 @@ index b9a4c0e..11efbae 100644
 +            ln.vision_tail_enabled = ln.vision_yield and std.mem.eql(u8, std.mem.span(v), "1");
 +        if (std.c.getenv("TF_DS_V11_PARKED_PANEL")) |v|
 +            ln.parked_panel = ln.vision_tail_enabled and std.mem.eql(u8, std.mem.span(v), "1");
++        if (std.c.getenv("TF_DS_V15_VISION_CUTIN")) |v|
++            ln.v15_vision_cutin = ln.vision_yield and ln.vision_tail_enabled and std.mem.eql(u8, std.mem.span(v), "1");
++        if (std.c.getenv("TF_DS_V15_LONG_CONC_CHUNK")) |v| {
++            const c = std.fmt.parseInt(usize, std.mem.span(v), 10) catch 0;
++            if (c == 0 or c == 256 or c == 512 or c == 1024) {
++                ln.long_conc_chunk = c;
++            } else if (m.rank == 0) {
++                std.log.warn("TF_DS_V15_LONG_CONC_CHUNK={d} invalid (expected 0/256/512/1024); keeping 0", .{c});
++            }
++        }
++        if (ln.long_conc_chunk != 0 or ln.v15_vision_cutin)
++            std.debug.print("V151_QUEUE_FIX rank={d} long_chunk={d} vision_cutin={d}\n", .{ m.rank, ln.long_conc_chunk, @intFromBool(ln.v15_vision_cutin) });
 +        ln.session_pld_en = if (std.c.getenv("TF_DS_SESSION_PLD")) |v| std.mem.eql(u8, std.mem.span(v), "1") else false;
 +        if (std.c.getenv("TF_DS_W10_GREEDY_COST")) |v|
 +            ln.cost_trace = m.rank == 0 and std.mem.eql(u8, std.mem.span(v), "1");
@@ -45460,7 +45574,7 @@ index b9a4c0e..11efbae 100644
              .prefill = prefillFn,
              .prefill_part = prefillPartFn,
              .first = firstFn,
-@@ -361,8 +2683,14 @@ pub const Lanes = struct {
+@@ -361,8 +2713,14 @@ pub const Lanes = struct {
              .verify = verifyFn,
              .keep = keepFn,
              .draft = draftFn,
@@ -45475,7 +45589,7 @@ index b9a4c0e..11efbae 100644
          } };
      }
  
-@@ -370,25 +2698,86 @@ pub const Lanes = struct {
+@@ -370,25 +2728,86 @@ pub const Lanes = struct {
      /// windows in one forward of at most 16 rows (four streams), the drafter's chances, the served lane's round ms.
      pub fn facts(self: *const Lanes) lanes.Model {
          const drafting = self.m.drafting();
@@ -45570,7 +45684,7 @@ index b9a4c0e..11efbae 100644
      }
  
      fn of(ptr: *anyopaque) *Lanes {
-@@ -412,12 +2801,15 @@ pub const Lanes = struct {
+@@ -412,12 +2831,15 @@ pub const Lanes = struct {
      /// The frame being built goes to rank 1 (after `begin` and the fields), or to ranks 1-3 on the four-node split.
      fn flush(self: *Lanes) !void {
          if (self.peer == null) return;
@@ -45586,7 +45700,7 @@ index b9a4c0e..11efbae 100644
          self.step += 1;
          return true;
      }
-@@ -426,35 +2818,1299 @@ pub const Lanes = struct {
+@@ -426,35 +2848,1322 @@ pub const Lanes = struct {
          if (try self.begin(kind)) try self.flush();
      }
  
@@ -46601,6 +46715,14 @@ index b9a4c0e..11efbae 100644
 +            return @min(m.max_fill_rows, model.chunk_rows);
 +        }
 +
++        // v1.5.1: allow a short cold image cut-in to finish in one panel when only its parked text parent exists.
++        if (self.v15_vision_cutin and self.paused != null and self.streams.count() == 2 and
++            f.s.images.len != 0 and self.paused.?.s.images.len == 0 and
++            f.len <= model.chunk_rows and f.start == 0 and cut == 0 and f.s.cut_in_limit == 0 and
++            self.paused.?.s != f.s and self.paused.?.s.pending == null and
++            self.streams.contains(self.paused.?.s) and self.streams.contains(f.s))
++            return @min(m.max_fill_rows, model.chunk_rows);
++
 +        // Protect the complete cold prompt, never a short remainder. This wins over BG_CHUNK.
 +        const final_pair = self.short_chat_cache and f.fine_mode and f.len % 2 == 1 and f.last_end == f.len - 1;
 +        const ordinary_short = self.solo_short_max != 0 and f.len <= @min(self.solo_short_max, m.pf_chunk_rows) and
@@ -46609,7 +46731,17 @@ index b9a4c0e..11efbae 100644
 +            m.eng.c.vocab == 129280 and (m.eng.c.native_1214 or m.eng.c.vision) and f.s.images.len == 0;
 +        if (ordinary_short) return m.max_fill_rows;
 +
-+        const cap = @min(m.max_fill_rows, self.concurrent_chunk_rows);
++        const long_cap: usize = if (self.long_conc_chunk > self.concurrent_chunk_rows and
++            self.long_conc_chunk <= model.chunk_rows and
++            f.len > 24576 and f.len -| f.start > 4096 and f.s.images.len == 0 and
++            self.paused == null and self.bg_chunk_rows == 0 and
++            (f.start % self.long_conc_chunk == 0) and
++            (cut == 0 or f.start >= cut or cut - f.start >= self.long_conc_chunk) and
++            (f.compute_end == 0 or f.start >= f.compute_end or f.compute_end - f.start >= self.long_conc_chunk))
++            self.long_conc_chunk
++        else
++            self.concurrent_chunk_rows;
++        const cap = @min(m.max_fill_rows, long_cap);
 +        if (self.bg_chunk_rows == 0 or self.bg_chunk_rows >= cap) return cap;
 +        // A parked prefill also holds a slot. Only a runnable sibling with a pending token decodes.
 +        if (self.runnablePeers(f.s) > 0) {
@@ -46884,7 +47016,12 @@ index b9a4c0e..11efbae 100644
 +                    self.streams.contains(f.s) and f.s.pending == null;
 +                if (!self.vision_yield or (s.cut_in_limit == 0 and (s.images.len != 0 or
 +                    (s.prompt_len > model.chunk_rows and !fresh)))) return error.FillBusy;
-+            } else if (s.images.len != 0) return error.FillBusy;
++            } else if (s.images.len != 0) {
++                if (!self.v15_vision_cutin or !self.vision_yield or s.prompt_len > model.chunk_rows or
++                    s.cut_in_limit != 0 or s.json_session != null or
++                    !fitsColdImages(s.images, s.prompt_len, self.vision_tail_enabled))
++                    return error.FillBusy;
++            }
              self.paused = f;
              self.fill = null;
          };
@@ -46899,7 +47036,7 @@ index b9a4c0e..11efbae 100644
          const f = &self.fill.?;
          const seq = self.seqs[f.slot].items;
          m.fill_seq = seq;
-@@ -463,35 +4119,384 @@ pub const Lanes = struct {
+@@ -463,35 +4172,384 @@ pub const Lanes = struct {
              m.joinAhead();
              m.fill_seq = &.{};
          }
@@ -47295,7 +47432,7 @@ index b9a4c0e..11efbae 100644
          return true;
      }
  
-@@ -504,20 +4509,20 @@ pub const Lanes = struct {
+@@ -504,20 +4562,20 @@ pub const Lanes = struct {
              try self.wire.int(self.gpa, u64, l.base);
              try self.flush();
          }
@@ -47319,7 +47456,7 @@ index b9a4c0e..11efbae 100644
          if (self.streams.fetchRemove(s)) |old| self.used[old.value.slot] = false;
          const slot = std.mem.indexOfScalar(bool, self.used[0..self.m.streams], false) orelse return error.NoFreeSlot;
          var taken: [max_streams][2]usize = undefined;
-@@ -527,43 +4532,95 @@ pub const Lanes = struct {
+@@ -527,43 +4585,103 @@ pub const Lanes = struct {
              taken[nt] = .{ l.base, l.end };
              nt += 1;
          }
@@ -47365,7 +47502,8 @@ index b9a4c0e..11efbae 100644
 -            } else s.reuse_failed = true;
 +                moved = sn.base + size > m.pool_cap or (if (m.eng.kv) |kv| !kv.sh.within(sn.base, size) else false) or clashes(taken[0..nt], sn.base, sn.base + size) or self.keptOver(sn.base + sn.at, sn.base + size, sn);
 +            } else if (compatible) s.reuse_failed = true;
-+        }
+         }
+-        const base = if (kept != null and !moved) kept.?.base else try self.placeKept(taken[0..nt], size, kept);
 +        if (anchor != 0 and s.cut_in_limit > 0 and turn_cut != 0 and (kept == null or kept.?.at < turn_cut)) return error.FillBusy;
 +        if (s.cut_in_limit > 0 and !(self.ttft_preempt and len <= 256) and (kept == null or len -| kept.?.at > s.cut_in_limit)) return error.FillBusy;
 +        // A cached cut-in cannot fall back to a cold pass. Refuse before placement can stale its
@@ -47374,8 +47512,7 @@ index b9a4c0e..11efbae 100644
 +        if (s.cut_in_limit > 0 and moved and !kept.?.backed) {
 +            const sn = kept.?;
 +            if (!clashes(taken[0..nt], sn.base, sn.base + sn.at) and !self.moveKeepsSource(taken[0..nt], size, sn)) return error.FillBusy;
-         }
--        const base = if (kept != null and !moved) kept.?.base else try self.placeKept(taken[0..nt], size, kept);
++        }
 +        var base = if (kept != null and !moved) kept.?.base else try self.placeKept(taken[0..nt], size, kept);
          if (kept) |sn| {
 -            sn.wanted = 0;
@@ -47391,24 +47528,36 @@ index b9a4c0e..11efbae 100644
              kept = null;
              s.reuse_failed = true;
          };
+-        // the rows this stream writes are no other kept state's
+-        self.staleOver(if (kept != null and !moved) base + kept.?.at else base, base + size, kept);
+-        try self.streams.put(gpa, s, .{ .slot = slot, .base = base, .end = base + size });
+-        self.used[slot] = true;
+-        errdefer {
 +        const resumed_at: usize = if (kept) |sn| sn.at else 0;
 +        if (s.cut_in_limit > 0 and len -| resumed_at > s.cut_in_limit) return error.FillBusy;
 +        // A lookup is only a hint. Prove no picture needs the parked owner's
 +        // buffer after actual snapshot validation, before placement or writes.
 +        if (self.paused != null and s.images.len != 0) {
-+            if (!self.vision_yield or s.cut_in_limit == 0 or resumed_at == 0) return error.FillBusy;
-+            if (!lanes.stream.fitsImageTail(s.images, resumed_at, len, self.vision_tail_enabled)) return error.FillBusy;
++            const tail_ok = self.vision_yield and s.cut_in_limit != 0 and resumed_at != 0;
++            const short_cold_ok = self.v15_vision_cutin and self.vision_yield and
++                self.paused.?.s.images.len == 0 and s.cut_in_limit == 0 and
++                len <= model.chunk_rows and s.json_session == null;
++            if (!tail_ok and !short_cold_ok) return error.FillBusy;
++            const img_ok = if (resumed_at == 0 and short_cold_ok)
++                fitsColdImages(s.images, len, self.vision_tail_enabled)
++            else
++                lanes.stream.fitsImageTail(s.images, resumed_at, len, self.vision_tail_enabled);
++            if (!img_ok) return error.FillBusy;
 +        }
 +        if (kept) |sn| {
 +            sn.wanted = 0;
 +            if (!moved) sn.end = @max(sn.end, base + size); // its extent now: the next resume in place finds it held
 +        }
-         // the rows this stream writes are no other kept state's
--        self.staleOver(if (kept != null and !moved) base + kept.?.at else base, base + size, kept);
++        // the rows this stream writes are no other kept state's
 +        self.staleOver(if (kept != null and !moved) base + kept.?.at else base, base + size, if (moved) null else kept);
-         try self.streams.put(gpa, s, .{ .slot = slot, .base = base, .end = base + size });
-         self.used[slot] = true;
-         errdefer {
++        try self.streams.put(gpa, s, .{ .slot = slot, .base = base, .end = base + size });
++        self.used[slot] = true;
++        errdefer {
              _ = self.streams.remove(s);
              self.used[slot] = false;
          }
@@ -47424,7 +47573,7 @@ index b9a4c0e..11efbae 100644
          // images: each span's positions dead in the sequence (negative: no Engram n-gram reaches into or across one),
          // its rows ready (a gate's) or the tower's (rank 0), all of them sent to rank 1 after the fill's start
          var spans: std.ArrayList(@import("prompt.zig").Span) = .empty;
-@@ -574,12 +4631,16 @@ pub const Lanes = struct {
+@@ -574,12 +4692,16 @@ pub const Lanes = struct {
              const image_id = m.cfg.image_token orelse return error.NoVision;
              const row_bytes = m.cfg.hidden * 2;
              var at_row: usize = 0;
@@ -47441,7 +47590,7 @@ index b9a4c0e..11efbae 100644
                  if (img.rows) {
                      if (img.bytes.len != img.tokens * row_bytes) return error.BadImageRows;
                      try rows.appendSlice(gpa, img.bytes);
-@@ -605,7 +4666,7 @@ pub const Lanes = struct {
+@@ -605,7 +4727,7 @@ pub const Lanes = struct {
              var off: usize = 0;
              while (off < rows.items.len) {
                  const n = @min(image_piece, rows.items.len - off);
@@ -47450,7 +47599,7 @@ index b9a4c0e..11efbae 100644
                      try self.wire.int(gpa, u32, @intCast(spans.items.len));
                      for (spans.items) |sp| {
                          try self.wire.int(gpa, u64, sp.at);
-@@ -617,34 +4678,88 @@ pub const Lanes = struct {
+@@ -617,34 +4739,88 @@ pub const Lanes = struct {
                  }
                  off += n;
              }
@@ -47555,7 +47704,7 @@ index b9a4c0e..11efbae 100644
          return l.first;
      }
  
-@@ -666,22 +4781,92 @@ pub const Lanes = struct {
+@@ -666,22 +4842,92 @@ pub const Lanes = struct {
          const m = self.m;
          const gpa = self.gpa;
          if (windows.len > max_streams) return error.WindowTooWide;
@@ -47652,7 +47801,7 @@ index b9a4c0e..11efbae 100644
          if (try self.begin(.verify)) {
              try self.wire.int(gpa, u32, @intCast(windows.len));
              for (wins[0..windows.len]) |w| {
-@@ -691,23 +4876,115 @@ pub const Lanes = struct {
+@@ -691,23 +4937,115 @@ pub const Lanes = struct {
                  try self.wire.int(gpa, u64, w.start);
                  try self.wire.int(gpa, u8, @intFromBool(w.absorb));
                  try self.wire.ids(gpa, w.ids);
@@ -47777,7 +47926,7 @@ index b9a4c0e..11efbae 100644
          defer if (self.prof) |*p| {
              p.send += t1 - t0;
              p.enqueue += m.t_enqueue;
-@@ -719,86 +4996,1483 @@ pub const Lanes = struct {
+@@ -719,86 +5057,1483 @@ pub const Lanes = struct {
              p.rows += rows.ids.len;
          };
          const V = m.vocab;
@@ -48511,7 +48660,7 @@ index b9a4c0e..11efbae 100644
 +        for (0..n_nodes) |li| {
 +            l.held[li] = node_tok[li];
 +            l.confs[li] = node_conf[li];
-+        }
+         }
 +        l.nheld = n_nodes;
 +        l.actual_drafted = n_nodes;
 +        l.was_pld = false;
@@ -48541,14 +48690,14 @@ index b9a4c0e..11efbae 100644
 +        } else if (suffix_gate_en) {
 +            if (l.was_dsml and sg_acc < held_n) l.dsml_partial = true;
 +            l.suffix_gate.record(sg_acc, held_n);
-         }
-     }
- 
++        }
++    }
++
 +    /// Real solo target verification draft capacity (bounded by depth, 31-draft window, and verifyBudget).
 +    fn dsmlSoloCap(depth_k: usize, verify_cap: usize) usize {
 +        return @min(depth_k, @min(@as(usize, 31), verify_cap -| 1));
-+    }
-+
+     }
+ 
      /// One drafter pass for every stream asked: its pending token at its new length, `depth` drafts held.
      fn draftFn(ptr: *anyopaque, requests: []const be.DraftRequest) anyerror!void {
 +        const self = of(ptr);
@@ -48810,12 +48959,7 @@ index b9a4c0e..11efbae 100644
 +                l.was_pld = false;
 +            }
 +            return;
-         }
--        const d = &m.dr.?;
--        for (asked[0..n], depths[0..n], 0..) |l, k, i| {
--            for (0..k) |j| {
--                l.held[j] = @intCast(d.drafts[i][j]);
--                l.confs[j] = d.confs[i][j];
++        }
 +        // a pass runs block rows a stream through the decode window's linears (prompt.grouped: 128 rows at most), so
 +        // more streams than 128 / block (25 at the 5-row block) draft in passes of that many, each its own wire message
 +        // Reuse paired candidates from the raw head or Markov tile winners.
@@ -48860,7 +49004,12 @@ index b9a4c0e..11efbae 100644
 +                    return;
 +                }
 +            }
-+        }
+         }
+-        const d = &m.dr.?;
+-        for (asked[0..n], depths[0..n], 0..) |l, k, i| {
+-            for (0..k) |j| {
+-                l.held[j] = @intCast(d.drafts[i][j]);
+-                l.confs[j] = d.confs[i][j];
 +        const pass_block = if (df_use) @max(@as(usize, 1), cap_steps) else block;
 +        const per = @max(1, pass_rows / pass_block);
 +        var g0: usize = 0;
@@ -49285,11 +49434,13 @@ index b9a4c0e..11efbae 100644
      fn probabilitiesFn(ptr: *anyopaque, s: *lanes.Stream, out: []f64) anyerror!bool {
          const self = of(ptr);
          const l = self.streams.getPtr(s) orelse return false;
-@@ -807,18 +6481,126 @@ pub const Lanes = struct {
+@@ -807,15 +6542,123 @@ pub const Lanes = struct {
              for (out, 0..) |*o, j| o.* = if (j < k) 1.0 else 0.0;
              return true;
          }
 -        survivals(l.confs[0..out.len], out);
+-        return true;
+-    }
 +        if (l.has_tree) {
 +            return treeNodeProbabilities(l.actual_drafted, &l.held_probs, out);
 +        }
@@ -49349,9 +49500,9 @@ index b9a4c0e..11efbae 100644
 +            l.multi_offer.priced = out.len;
 +            for (out, 0..) |chance, j| l.multi_offer.probs[j] = @floatCast(chance);
 +        }
-         return true;
-     }
- 
++        return true;
++    }
++
 +    // A prefix token match cannot establish that the same rows ran the decoder.
 +    // Lookup only knows the full length. Recheck the effective origin at fillOpen,
 +    // when the role cut and image count are available, before touching either rank.
@@ -49361,7 +49512,7 @@ index b9a4c0e..11efbae 100644
 +        if (sn.decoder_floor) |saved| return saved == floor;
 +        return sn.at <= floor;
 +    }
-+
+ 
      /// Whether a kept state still restores for a prompt of `len` tokens: live, not stale, a chunk end before the
      /// prompt's replay (the rows before it ran the encoder layers alone, as a fresh pass of this prompt runs them).
      fn usable(self: *const Lanes, sn: *const Snap, len: usize) bool {
@@ -49398,9 +49549,8 @@ index b9a4c0e..11efbae 100644
 +        if (!self.matchesReplay(sn, len, 0)) return false;
 +        const tail_ok = (sn.backed and self.decode_suffix_en and sn.at < len) or (sn.at <= len -| self.m.cfg.window);
 +        return (sn.backed or !sn.stale) and sn.at > 0 and sn.at < len and aligned and tail_ok;
-     }
- 
--    /// The first extent that fits around the live streams and the kept states. Kept states give their room oldest
++    }
++
 +    /// Whether a relocated extent can fit while keeping the source's required rows. Other kept states
 +    /// and the source's unused reservation tail may still give their room to a successful placement.
 +    fn moveKeepsSource(self: *const Lanes, live: []const [2]usize, size: usize, source: *const Snap) bool {
@@ -49409,13 +49559,10 @@ index b9a4c0e..11efbae 100644
 +        rows[live.len] = .{ source.base, source.base + source.at };
 +        const part = if (self.part_cap > 0) self.part_cap else self.m.pool_cap;
 +        return placePart(rows[0 .. live.len + 1], size, self.m.pool_cap, part) != null;
-+    }
-+
-+    /// The first extent that fits around the live streams and the kept states. Kept states give their room oldest
-     /// first and `source` (the state this prompt resumes from, its rows copied here) last, as the Python lane's _place
-     /// takes the oldest other kept prompt before the source; a state whose rows lie in a live stream's extent gives
-     /// none (that stream holds the room) and stays. When a live stream holds `source`, the request first waits up to
-@@ -833,24 +6615,36 @@ pub const Lanes = struct {
+     }
+ 
+     /// The first extent that fits around the live streams and the kept states. Kept states give their room oldest
+@@ -833,24 +6676,36 @@ pub const Lanes = struct {
          defer kept.deinit(gpa);
          var rows: std.ArrayList([2]usize) = .empty;
          defer rows.deinit(gpa);
@@ -49458,7 +49605,7 @@ index b9a4c0e..11efbae 100644
              noteStale(victim, "a placement needed its room (oldest first)");
              victim.stale = true;
          }
-@@ -858,7 +6652,7 @@ pub const Lanes = struct {
+@@ -858,7 +6713,7 @@ pub const Lanes = struct {
  
      /// Whether a kept state other than `except` and its shorter siblings has rows in [lo, hi); a longer one may be another conversation's.
      fn keptOver(self: *const Lanes, lo: usize, hi: usize, except: *const Snap) bool {
@@ -49467,7 +49614,7 @@ index b9a4c0e..11efbae 100644
          return false;
      }
  
-@@ -870,37 +6664,143 @@ pub const Lanes = struct {
+@@ -870,37 +6725,143 @@ pub const Lanes = struct {
      }
  
      /// Kept states with rows in [lo, hi) go stale (a stream writes there), `except` aside.
@@ -49626,7 +49773,7 @@ index b9a4c0e..11efbae 100644
          return sn;
      }
  
-@@ -912,13 +6812,15 @@ pub const Lanes = struct {
+@@ -912,13 +6873,15 @@ pub const Lanes = struct {
          const self = of(ptr);
          const sn: *Snap = @ptrCast(@alignCast(saved));
          const i = std.mem.indexOfScalar(*Snap, self.snaps.items, sn) orelse return;
@@ -49647,7 +49794,7 @@ index b9a4c0e..11efbae 100644
      }
  
      fn releaseFn(ptr: *anyopaque, s: *lanes.Stream) void {
-@@ -932,10 +6834,268 @@ pub const Lanes = struct {
+@@ -932,10 +6895,268 @@ pub const Lanes = struct {
              self.paused = null;
          };
          const kv = self.streams.fetchRemove(s) orelse return;
@@ -49916,7 +50063,7 @@ index b9a4c0e..11efbae 100644
  /// Prefix survivals: out[j] = the product of sigmoid(conf[i]) for i <= j, in float64 (libm's exp, as chooseK).
  pub fn survivals(conf: []const f32, out: []f64) void {
      var surv: f64 = 1.0;
-@@ -951,6 +7111,11 @@ fn refused(err: anyerror) void {
+@@ -951,6 +7172,11 @@ fn refused(err: anyerror) void {
      std.debug.print("{{\"follow_refused\": \"{s}\"}}\n", .{@errorName(err)});
  }
  
@@ -49928,7 +50075,7 @@ index b9a4c0e..11efbae 100644
  /// A follower's verify times with Model.prof (a profile on ranks 1-3: rounds, issue and wall ns summed).
  pub var follow_prof: struct { rounds: u64 = 0, enqueue: u64 = 0, forward: u64 = 0 } = .{};
  
-@@ -963,20 +7128,28 @@ pub fn follow(gpa: std.mem.Allocator, m: *Model) !void {
+@@ -963,20 +7189,28 @@ pub fn follow(gpa: std.mem.Allocator, m: *Model) !void {
      defer for (&seqs) |*q| q.deinit(gpa);
      var win_ids: [max_streams]std.ArrayList(i32) = @splat(.empty);
      defer for (&win_ids) |*q| q.deinit(gpa);
@@ -49959,7 +50106,7 @@ index b9a4c0e..11efbae 100644
          var r: Reader = .{ .b = try peer.recvSpin(buf, 20 * std.time.ns_per_ms) };
          const kind: Kind = switch (try r.int(u8)) {
              1 => .fill_begin,
-@@ -989,12 +7162,28 @@ pub fn follow(gpa: std.mem.Allocator, m: *Model) !void {
+@@ -989,12 +7223,28 @@ pub fn follow(gpa: std.mem.Allocator, m: *Model) !void {
              8 => .fill_images,
              9 => .done,
              10 => .fill_resume,
@@ -49989,7 +50136,7 @@ index b9a4c0e..11efbae 100644
              m.joinAhead();
              m.fill_seq = &.{};
          }
-@@ -1012,21 +7201,44 @@ pub fn follow(gpa: std.mem.Allocator, m: *Model) !void {
+@@ -1012,21 +7262,44 @@ pub fn follow(gpa: std.mem.Allocator, m: *Model) !void {
                  slot = try r.int(u32);
                  const base = try r.int(u64);
                  if (slot >= max_streams) return error.BadSlot;
@@ -50038,7 +50185,7 @@ index b9a4c0e..11efbae 100644
                  for (0..nw) |k| {
                      const s: usize = try r.int(u32);
                      const base: usize = @intCast(try r.int(u64));
-@@ -1034,16 +7246,186 @@ pub fn follow(gpa: std.mem.Allocator, m: *Model) !void {
+@@ -1034,16 +7307,186 @@ pub fn follow(gpa: std.mem.Allocator, m: *Model) !void {
                      const start: usize = @intCast(try r.int(u64));
                      const absorb = try r.int(u8) != 0;
                      try r.ids(gpa, &win_ids[k]);
@@ -50227,7 +50374,7 @@ index b9a4c0e..11efbae 100644
              .pass => {
                  const n = try r.int(u32);
                  const steps = try r.int(u32);
-@@ -1056,16 +7438,37 @@ pub fn follow(gpa: std.mem.Allocator, m: *Model) !void {
+@@ -1056,16 +7499,37 @@ pub fn follow(gpa: std.mem.Allocator, m: *Model) !void {
                      q0[i] = try r.int(i64);
                      slots[i] = try r.int(i64);
                  }
@@ -50266,7 +50413,7 @@ index b9a4c0e..11efbae 100644
                      try spans.append(gpa, .{ .at = at, .len = n, .row = row });
                      row += n;
                  }
-@@ -1075,41 +7478,57 @@ pub fn follow(gpa: std.mem.Allocator, m: *Model) !void {
+@@ -1075,41 +7539,57 @@ pub fn follow(gpa: std.mem.Allocator, m: *Model) !void {
                  if (off != img_rows.items.len or off + piece.len > total or piece.len == 0) return error.BadFrame;
                  try img_rows.appendSlice(gpa, piece);
                  if (img_rows.items.len == total) {
@@ -50348,7 +50495,7 @@ index b9a4c0e..11efbae 100644
          }
      }
  }
-@@ -1175,6 +7594,394 @@ test "greedy draws take the first largest logit" {
+@@ -1175,6 +7655,394 @@ test "greedy draws take the first largest logit" {
      try std.testing.expectEqual(@as(u32, 1), try draw(&row, 9, .{ .seed = 3, .temperature = 0 }));
  }
  
@@ -50743,7 +50890,7 @@ index b9a4c0e..11efbae 100644
  test "retained histories preserve their replay and output reservations (PR #10: eight 100K histories)" {
      var m: Model = undefined;
      m.pool_cap = 1 << 20;
-@@ -1220,6 +8027,283 @@ test "a prefix two conversations share: the second one resuming it in place woul
+@@ -1220,6 +8088,283 @@ test "a prefix two conversations share: the second one resuming it in place woul
      try std.testing.expect(!ln.keptOver(later.base + later.at, later.base + 432128, &later)); // the first one's next turn stays
  }
  
@@ -51027,7 +51174,7 @@ index b9a4c0e..11efbae 100644
  test "a prompt with images does not cut in between another pass's pieces" {
      var m: Model = undefined;
      m.io = std.testing.io;
-@@ -1233,3 +8317,1941 @@ test "a prompt with images does not cut in between another pass's pieces" {
+@@ -1233,3 +8378,1992 @@ test "a prompt with images does not cut in between another pass's pieces" {
      try std.testing.expectError(error.FillBusy, ln.prefillPart(&short, 1));
      try std.testing.expect(ln.paused == null and ln.fill.?.s == &long); // the pass in pieces stays as it was
  }
@@ -52969,6 +53116,57 @@ index b9a4c0e..11efbae 100644
 +    sn.short = .encoder;
 +    try std.testing.expect(!Lanes.shortOrigin(&sn));
 +}
++
++
++test "v1.5.1 ordinaryFillCap widens only >24K text fills and respects alignment" {
++    const config = @import("config.zig");
++    const gpa = std.testing.allocator;
++    var why: config.Why = .{};
++    var m: Model = undefined;
++    m.cfg = try config.parse(gpa, config.test_config, &why);
++    m.eng.c = &m.cfg;
++    m.eng.round_rows = 48;
++    m.pf_chunk_rows = 2048;
++    m.max_fill_rows = 16384;
++    var ln: Lanes = .{ .gpa = gpa, .m = &m, .peer = null, .concurrent_chunk_rows = 128, .long_conc_chunk = 512 };
++    defer ln.streams.deinit(gpa);
++    var s1: lanes.Stream = undefined;
++    s1.images = &.{};
++    s1.prompt_len = 1;
++    var s2: lanes.Stream = undefined;
++    s2.images = &.{};
++    s2.prompt_len = 32768;
++    try ln.streams.put(gpa, &s1, .{ .slot = 0, .base = 0, .end = 16 });
++    try ln.streams.put(gpa, &s2, .{ .slot = 1, .base = 16, .end = 32800 });
++
++    var f32k: Fill = .{ .s = &s2, .slot = 1, .start = 0, .len = 32768, .replay = 0, .last_end = 32768, .resumed_at = 0 };
++    try std.testing.expectEqual(@as(usize, 512), ln.ordinaryFillCap(&f32k, 0));
++    f32k.start = 128; // unaligned -> falls back to 128 until 512-aligned
++    try std.testing.expectEqual(@as(usize, 128), ln.ordinaryFillCap(&f32k, 0));
++    f32k.start = 512;
++    try std.testing.expectEqual(@as(usize, 512), ln.ordinaryFillCap(&f32k, 0));
++    f32k.start = 30000; // tail <= 4096 -> falls back to 128
++    try std.testing.expectEqual(@as(usize, 128), ln.ordinaryFillCap(&f32k, 0));
++
++    var f15k: Fill = .{ .s = &s2, .slot = 1, .start = 0, .len = 15000, .replay = 0, .last_end = 15000, .resumed_at = 0 };
++    try std.testing.expectEqual(@as(usize, 128), ln.ordinaryFillCap(&f15k, 0));
++
++    // Multi-turn fine_mode=true with cut=28672 still widens when cut - start >= 512.
++    f32k.fine_mode = true;
++    f32k.start = 0;
++    try std.testing.expectEqual(@as(usize, 512), ln.ordinaryFillCap(&f32k, 28672));
++    f32k.start = 512;
++    try std.testing.expectEqual(@as(usize, 512), ln.ordinaryFillCap(&f32k, 28672));
++    f32k.start = 28160;
++    try std.testing.expectEqual(@as(usize, 512), ln.ordinaryFillCap(&f32k, 28672));
++    try std.testing.expectEqual(@as(usize, 128), ln.ordinaryFillCap(&f32k, 28400));
++
++    // Feature off -> stays 128
++    ln.long_conc_chunk = 0;
++    f32k.fine_mode = false;
++    f32k.start = 0;
++    try std.testing.expectEqual(@as(usize, 128), ln.ordinaryFillCap(&f32k, 0));
++}
 diff --git a/zig/src/families/dsv41/lanes_main.zig b/zig/src/families/dsv41/lanes_main.zig
 index cb52f74..12d20bb 100644
 --- a/zig/src/families/dsv41/lanes_main.zig
@@ -53042,7 +53240,7 @@ index cb52f74..12d20bb 100644
      ln.fix_k = fix_k;
      if (profile) {
          ln.prof = .{};
-diff --git a/cand/zig/src/families/dsv41/layer_spans.zig b/zig/src/families/dsv41/layer_spans.zig
+diff --git a/zig/src/families/dsv41/layer_spans.zig b/zig/src/families/dsv41/layer_spans.zig
 new file mode 100644
 index 0000000..8b41994
 --- /dev/null
@@ -53614,7 +53812,7 @@ index 9bd65c4..db3f4a2 100644
 +       869,    870,    871,    872,    873,    874,    876,    878,    879,    880,    882,    883,    884,    885,    886,    887,
 +       888,    889,    890,    891,    892,    893,    894,    895,    896,    897,    898,    899,    900,    901,    902,    903,
  };
-diff --git a/cand/zig/src/families/dsv41/mhc_tp2.zig b/zig/src/families/dsv41/mhc_tp2.zig
+diff --git a/zig/src/families/dsv41/mhc_tp2.zig b/zig/src/families/dsv41/mhc_tp2.zig
 new file mode 100644
 index 0000000..b3df180
 --- /dev/null
@@ -59800,7 +59998,7 @@ index 27a4f90..a31459a 100644
 +    defer m.graphs.?.deinit();
 +    try std.testing.expect(graphFallbacks(&st).? == &m.graph_fallbacks);
 +}
-diff --git a/cand/zig/src/families/dsv41/numeric_draft.zig b/zig/src/families/dsv41/numeric_draft.zig
+diff --git a/zig/src/families/dsv41/numeric_draft.zig b/zig/src/families/dsv41/numeric_draft.zig
 new file mode 100644
 index 0000000..adb3c44
 --- /dev/null
@@ -60056,7 +60254,7 @@ index 0000000..adb3c44
 +    }
 +    try std.testing.expectEqual(@as(usize, 0), propose(&row, &out));
 +}
-diff --git a/cand/zig/src/families/dsv41/observer54.zig b/zig/src/families/dsv41/observer54.zig
+diff --git a/zig/src/families/dsv41/observer54.zig b/zig/src/families/dsv41/observer54.zig
 new file mode 100644
 index 0000000..d3283cd
 --- /dev/null
@@ -61607,7 +61805,7 @@ index a82baee..172eea8 100644
      pub fn gatherRows(o: *const Ops, s: cuda.Stream, src: u64, src_rows: usize, idx: u64, dst: u64, bytes: usize, rows: usize, invalid: u64) !void {
          if (rows == 0) return;
          var a: cuda.Args = .{};
-diff --git a/cand/zig/src/families/dsv41/p184_traffic.zig b/zig/src/families/dsv41/p184_traffic.zig
+diff --git a/zig/src/families/dsv41/p184_traffic.zig b/zig/src/families/dsv41/p184_traffic.zig
 new file mode 100644
 index 0000000..3f63cd3
 --- /dev/null
@@ -61873,7 +62071,7 @@ index 0000000..3f63cd3
 +    try physical(h[0..32], &.{ 126, 127, -1, 128 }, 4);
 +    try std.testing.expect(h[31] == 'c');
 +}
-diff --git a/cand/zig/src/families/dsv41/parity_rows.zig b/zig/src/families/dsv41/parity_rows.zig
+diff --git a/zig/src/families/dsv41/parity_rows.zig b/zig/src/families/dsv41/parity_rows.zig
 new file mode 100644
 index 0000000..4b6ca0b
 --- /dev/null
@@ -62073,7 +62271,7 @@ index 0000000..4b6ca0b
 +        });
 +    }
 +};
-diff --git a/cand/zig/src/families/dsv41/parts.zig b/zig/src/families/dsv41/parts.zig
+diff --git a/zig/src/families/dsv41/parts.zig b/zig/src/families/dsv41/parts.zig
 new file mode 100644
 index 0000000..9573777
 --- /dev/null
@@ -65701,7 +65899,7 @@ index 3c6a4d5..1be8eae 100644
 +        try std.testing.expectEqual(@as(usize, 3), draft);
 +    }
 +}
-diff --git a/cand/zig/src/families/dsv41/pool_geometry.zig b/zig/src/families/dsv41/pool_geometry.zig
+diff --git a/zig/src/families/dsv41/pool_geometry.zig b/zig/src/families/dsv41/pool_geometry.zig
 new file mode 100644
 index 0000000..b1b4bbc
 --- /dev/null
@@ -65755,7 +65953,7 @@ index 0000000..b1b4bbc
 +        try std.testing.expectError(error.BadPoolCapacity, Geometry.fromText(524288, bad));
 +    try std.testing.expectError(error.BadPoolCapacity, Geometry.init(0, 655360));
 +}
-diff --git a/cand/zig/src/families/dsv41/primary_floor.zig b/zig/src/families/dsv41/primary_floor.zig
+diff --git a/zig/src/families/dsv41/primary_floor.zig b/zig/src/families/dsv41/primary_floor.zig
 new file mode 100644
 index 0000000..bf120e0
 --- /dev/null
@@ -69392,7 +69590,7 @@ index d792bd6..53af080 100644
 +    for ([_][]const u8{ "", "0", "-5", "abc", "12s", "86401" }) |bad|
 +        try std.testing.expectError(error.BadConnectSeconds, parseConnectSeconds(bad));
 +}
-diff --git a/cand/zig/src/families/dsv41/r32_attn.zig b/zig/src/families/dsv41/r32_attn.zig
+diff --git a/zig/src/families/dsv41/r32_attn.zig b/zig/src/families/dsv41/r32_attn.zig
 new file mode 100644
 index 0000000..a3e2e81
 --- /dev/null
@@ -69573,7 +69771,7 @@ index 0000000..a3e2e81
 +    a.wsrc_rows = 2047;
 +    try t.expect(prepare(a, 32, 0x700, 0x800) == null);
 +}
-diff --git a/cand/zig/src/families/dsv41/r32_cut.zig b/zig/src/families/dsv41/r32_cut.zig
+diff --git a/zig/src/families/dsv41/r32_cut.zig b/zig/src/families/dsv41/r32_cut.zig
 new file mode 100644
 index 0000000..76d908b
 --- /dev/null
@@ -69658,7 +69856,7 @@ index 0000000..76d908b
 +    try std.testing.expectEqual(127, boundary(127, 0));
 +    try std.testing.expectEqual(128, boundary(333, 1 << 56));
 +}
-diff --git a/cand/zig/src/families/dsv41/r32_dense.zig b/zig/src/families/dsv41/r32_dense.zig
+diff --git a/zig/src/families/dsv41/r32_dense.zig b/zig/src/families/dsv41/r32_dense.zig
 new file mode 100644
 index 0000000..fb61176
 --- /dev/null
@@ -69922,7 +70120,7 @@ index 0000000..fb61176
 +    wo[3].bf16_w = 0x600;
 +    try t.expect(fusedInput(wo, 8064, 0x400, 0x500) == null);
 +}
-diff --git a/cand/zig/src/families/dsv41/r32_guard.zig b/zig/src/families/dsv41/r32_guard.zig
+diff --git a/zig/src/families/dsv41/r32_guard.zig b/zig/src/families/dsv41/r32_guard.zig
 new file mode 100644
 index 0000000..8cacb4c
 --- /dev/null
@@ -71054,7 +71252,7 @@ index 535ccf9..41ea6aa 100644
 +    try std.testing.expectEqual(start + 3, last.to);
 +    try std.testing.expectEqual(@as(u64, 0), a.published[0]);
 +}
-diff --git a/cand/zig/src/families/dsv41/roce_bulk.zig b/zig/src/families/dsv41/roce_bulk.zig
+diff --git a/zig/src/families/dsv41/roce_bulk.zig b/zig/src/families/dsv41/roce_bulk.zig
 new file mode 100644
 index 0000000..94dc70d
 --- /dev/null
@@ -71555,7 +71753,7 @@ index 0000000..94dc70d
 +    _ = plan;
 +    std.testing.refAllDecls(BulkChannel);
 +}
-diff --git a/cand/zig/src/families/dsv41/roce_bulk_plan.zig b/zig/src/families/dsv41/roce_bulk_plan.zig
+diff --git a/zig/src/families/dsv41/roce_bulk_plan.zig b/zig/src/families/dsv41/roce_bulk_plan.zig
 new file mode 100644
 index 0000000..99fa747
 --- /dev/null
@@ -75172,7 +75370,7 @@ index 3a8c450..749085e 100644
 +    const sp: Sampling = .{ .seed = 42, .temperature = 1.0, .top_k = 20, .top_p = 0.999999999999999 };
 +    try std.testing.expectEqual(try sampleRow(row, 17, sp), try sampleTopPairs(&pairs, 2, 1, 0, 17, sp));
 +}
-diff --git a/cand/zig/src/families/dsv41/shard.zig b/zig/src/families/dsv41/shard.zig
+diff --git a/zig/src/families/dsv41/shard.zig b/zig/src/families/dsv41/shard.zig
 new file mode 100644
 index 0000000..f76bdcb
 --- /dev/null
@@ -76341,7 +76539,7 @@ index 0000000..f76bdcb
 +        }
 +    }
 +}
-diff --git a/cand/zig/src/families/dsv41/shard_ops.zig b/zig/src/families/dsv41/shard_ops.zig
+diff --git a/zig/src/families/dsv41/shard_ops.zig b/zig/src/families/dsv41/shard_ops.zig
 new file mode 100644
 index 0000000..079c866
 --- /dev/null
@@ -76596,7 +76794,7 @@ index 0000000..079c866
 +        sent_rows: u64 = 0,
 +    };
 +};
-diff --git a/cand/zig/src/families/dsv41/shard_ring.zig b/zig/src/families/dsv41/shard_ring.zig
+diff --git a/zig/src/families/dsv41/shard_ring.zig b/zig/src/families/dsv41/shard_ring.zig
 new file mode 100644
 index 0000000..bb8bc6f
 --- /dev/null
@@ -77539,7 +77737,7 @@ index 0000000..bb8bc6f
 +    try testing.expect(seen.fetch > 100 and seen.owner > 100 and seen.ring > 100 and seen.unfit > 100 and seen.auto_owner > 5);
 +    try testing.expectError(error.NoKvShard, decide(.{ .view = .{ .owners = &.{0} }, .mode = .off, .sizes = served, .decode_rows = 16, .ring = false }));
 +}
-diff --git a/cand/zig/src/families/dsv41/star57.zig b/zig/src/families/dsv41/star57.zig
+diff --git a/zig/src/families/dsv41/star57.zig b/zig/src/families/dsv41/star57.zig
 new file mode 100644
 index 0000000..d2a3240
 --- /dev/null
@@ -77696,7 +77894,7 @@ index 0000000..d2a3240
 +        try std.testing.expectEqualSlices(u32,&expected,&got);
 +    }
 +}
-diff --git a/cand/zig/src/families/dsv41/text_panels.zig b/zig/src/families/dsv41/text_panels.zig
+diff --git a/zig/src/families/dsv41/text_panels.zig b/zig/src/families/dsv41/text_panels.zig
 new file mode 100644
 index 0000000..133e617
 --- /dev/null
@@ -78237,7 +78435,7 @@ index 3157a81..87bcafb 100644
 +        try std.testing.expectEqual(@as(i32, @intCast(4 * nc)), score.args[2].value.i32);
 +    }
 +}
-diff --git a/cand/zig/src/families/dsv41/turn_cost.zig b/zig/src/families/dsv41/turn_cost.zig
+diff --git a/zig/src/families/dsv41/turn_cost.zig b/zig/src/families/dsv41/turn_cost.zig
 new file mode 100644
 index 0000000..70d5183
 --- /dev/null
@@ -78523,7 +78721,7 @@ index d564d57..7ac6ffb 100644
 +    try std.testing.expectEqual(@as(u64, 0x1000), (try tw.ensure(33 * 46, 11 * 16)).x);
 +    try std.testing.expect(tw.work == null);
 +}
-diff --git a/cand/zig/src/families/dsv41/warm_ring.zig b/zig/src/families/dsv41/warm_ring.zig
+diff --git a/zig/src/families/dsv41/warm_ring.zig b/zig/src/families/dsv41/warm_ring.zig
 new file mode 100644
 index 0000000..7d29a5f
 --- /dev/null
@@ -78632,7 +78830,7 @@ index 0000000..7d29a5f
 +        }
 +    }
 +}
-diff --git a/cand/zig/src/families/dsv41/wave44.zig b/zig/src/families/dsv41/wave44.zig
+diff --git a/zig/src/families/dsv41/wave44.zig b/zig/src/families/dsv41/wave44.zig
 new file mode 100644
 index 0000000..743008a
 --- /dev/null
@@ -80731,7 +80929,7 @@ index f70b6a1..6473101 100644
      }
      return .{ .object = chat };
  }
-diff --git a/cand/zig/src/server/case47.zig b/zig/src/server/case47.zig
+diff --git a/zig/src/server/case47.zig b/zig/src/server/case47.zig
 new file mode 100644
 index 0000000..b534055
 --- /dev/null
@@ -82003,7 +82201,7 @@ index 7d7e8fd..4bb8e06 100644
 +        if (marker1214(x)) return cx.refuse("reserved token mask in decoded arguments");
 +    }
 +}
-diff --git a/cand/zig/src/server/gap_regression.zig b/zig/src/server/gap_regression.zig
+diff --git a/zig/src/server/gap_regression.zig b/zig/src/server/gap_regression.zig
 new file mode 100644
 index 0000000..598e8a8
 --- /dev/null
@@ -82781,7 +82979,7 @@ index 8eb7a27..c4ee101 100644
                  },
                  .INTR, .AGAIN, .CONNABORTED, .MFILE, .NFILE, .NOBUFS, .NOMEM => {
                      if (e != .INTR) {
-diff --git a/cand/zig/src/server/mediaIds47.zig b/zig/src/server/mediaIds47.zig
+diff --git a/zig/src/server/mediaIds47.zig b/zig/src/server/mediaIds47.zig
 new file mode 100644
 index 0000000..89f5742
 --- /dev/null
@@ -83442,7 +83640,7 @@ index de52b3a..236679b 100644
                  const deltas = tool_parse.deltas(a, calls.?) catch return;
                  for (deltas) |d| r.emit(r.chunk(d, null) catch return) catch return;
              } else if (reply.content.len > 0 and !r.streamed_prose) {
-diff --git a/cand/zig/src/server/prepare_gate.zig b/zig/src/server/prepare_gate.zig
+diff --git a/zig/src/server/prepare_gate.zig b/zig/src/server/prepare_gate.zig
 new file mode 100644
 index 0000000..9cc5727
 --- /dev/null
@@ -85206,7 +85404,7 @@ index 292c0d0..52b9240 100644
 +    const between_prose = "<" ++ D ++ " calls>\n<" ++ D ++ " invoke name=\"get_session\">\n</" ++ D ++ " invoke>\n</" ++ D ++ " calls>\nWait.\n<" ++ D ++ " calls>\n<" ++ D ++ " invoke name=\"get_session\">\n</" ++ D ++ " invoke>\n</" ++ D ++ " calls>";
 +    try std.testing.expect(!(try tool_parse.validBatch1214(a, between_prose, tools)));
 +}
-diff --git a/cand/zig/src/server/tool_prefix.zig b/zig/src/server/tool_prefix.zig
+diff --git a/zig/src/server/tool_prefix.zig b/zig/src/server/tool_prefix.zig
 new file mode 100644
 index 0000000..9f24b81
 --- /dev/null
@@ -85530,7 +85728,7 @@ index a02ee06..85d4485 100644
  }
  
  const tool_parse = @import("tool_parse.zig");
-diff --git a/cand/zig/tests/server/pressure_serve.zig b/zig/tests/server/pressure_serve.zig
+diff --git a/zig/tests/server/pressure_serve.zig b/zig/tests/server/pressure_serve.zig
 new file mode 100644
 index 0000000..155bde5
 --- /dev/null

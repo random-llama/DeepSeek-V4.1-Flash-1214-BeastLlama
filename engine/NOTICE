@@ -1,7 +1,9 @@
-BeastLlama 1214, TensorFold v1.5 engine sources
+BeastLlama 1214, TensorFold v1.5.1 engine sources
 Copyright 2026 Random Llama Software, LLC
 Engineered by Robert Hattala, https://randomllama.dev
-Released changes dated 2026-12-22 (c66a), 2026-12-23 (c81b / v1.1), 2026-12-24 (v1.2 / r0e1), 2026-12-25 (v1.2.1), 2026-12-25 (v1.3), 2026-12-26 (v1.4) and 2026-12-27 (v1.5).
+Released changes dated 2026-12-22 (c66a), 2026-12-23 (c81b / v1.1), 2026-12-24 (v1.2 / r0e1), 2026-12-25 (v1.2.1), 2026-12-25 (v1.3), 2026-12-26 (v1.4), 2026-12-27 (v1.5) and 2026-12-28 (v1.5.1).
+2026-12-28 (v1.5.1) modifies 2 files over v1.5 (zero CUDA/fatbin changes):
+* Modified: zig/src/core/lane_host.zig, zig/src/families/dsv41/lanes.zig
 2026-12-27 (v1.5) adds 1 file and modifies 8 files over v1.4:
 * Added: zig/kernels/cuda/dsv41/compact_prep.cu
 * Modified: zig/build/cuda.zig, zig/src/cuda/kernels.zig,
@@ -29,6 +31,28 @@ and grants when redistributing. The historical notices cover larger upstream
 projects. Only their applicable terms and attributions follow the files here.
 The CUDA toolkit, model data, third-party runtime assets and benchmark projects
 are separate works with their own terms.
+
+v1.5.1 additions dated 2026-12-28
+
+* Concurrent long-prefill chunking (TF_DS_V15_LONG_CONC_CHUNK=512): widens
+  ordinaryFillCap in lanes.zig for aligned >24K text fills (including
+  multi-turn fine_mode/cut/compute_end turns) while keeping
+  TF_DS_CONCURRENT_CHUNK=128 unchanged.
+* Multi-decoder queue pacing (TF_DS_V15_QUEUE_PACE=1): extends advanceEarly
+  in lane_host.zig to advance >24K fills every two decode rounds with
+  activeCount >= 1 while queued.len > 0.
+* Short cold Vision cut-in (TF_DS_V15_VISION_CUTIN=1): adds fitsColdImages
+  helper in lane_host.zig and lanes.zig (avoiding fitsImageTail at == 0
+  rejection) so <=2,048-token cold image requests cut ahead of parked text
+  parents using the isolated borrowed image_banks[1] / .fill_tail_images path.
+* Raises serving-recipe prompt cache from 768 MiB (--prompt-cache-gib 0.75) to
+  1,152 MiB (--prompt-cache-gib 1.125) per rank in serve/v15.env and serve/rank.sh.
+* Reuses all 41 v1.5 CUDA fatbins and 5 standalone cubins unchanged (Zig 0.17.0).
+* Published v1.5.1 ELFs: tensorfold-native
+  (7008fa76bd8b0f0a3ae546406d40cdcd40df39deaefab1d0f88d86c7f54dfd6e, 38
+  embedded fatbins) and tf-dsv41-lanes
+  (f913ed8b78e02b54744ea79d8099e15cc939431ce7eb9f50cda77a900aded41e, 24
+  embedded fatbins).
 
 v1.5 additions dated 2026-12-27
 
@@ -161,7 +185,8 @@ v1.1 (c81b / RC9b) additions dated 2026-12-23
   - TF_DS_V11_LOAN_PANELS: wider solo borrower panels keeping 2K save marks.
   - TF_DS_V11_QUEUE_RELIEF: short/cached text bypass across long text queues.
 * Raised serving-recipe head prompt cache from 480 MiB (--prompt-cache-gib 0.46875) to
-  768 MiB (--prompt-cache-gib 0.75) per rank (compiled-in fallback remains 0.5 GiB).
+  768 MiB (--prompt-cache-gib 0.75) per rank in v1.1..v1.5, then 1,152 MiB
+  (--prompt-cache-gib 1.125) in v1.5.1 (compiled-in fallback remains 0.5 GiB).
 * CUDA .cu sources, model weights, K4 heads, Engram tables and runtime kit are
   unchanged from v1.0 (c66a).
 

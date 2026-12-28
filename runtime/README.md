@@ -1,10 +1,10 @@
 # BeastLlama 1214 runtime kit (reused from v1.0)
 
-**v1.5 uses the same runtime kit as v1.0.** It contains the Triton AOT objects, EXL3 cubins, vision objects and rotary tables. It contains no weights. The [quick start](../README.md) handles both archives. For manual installs, download `beastllama-1214-runtime-v1.0.tar.gz` from the [v1.0 release](https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama/releases/tag/v1.0) and verify against [archive.sha256](archive.sha256).
+**v1.5.1 uses the same runtime kit as v1.0.** It contains the Triton AOT objects, EXL3 cubins, vision objects and rotary tables. It contains no weights. The [quick start](../README.md) handles both archives. For manual installs, download `beastllama-1214-runtime-v1.0.tar.gz` from the [v1.0 release](https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama/releases/tag/v1.0) and verify against [archive.sha256](archive.sha256).
 
-Download `beastllama-1214-linux-arm64-v1.5.tar.gz` from the [v1.5 release](https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama/releases/tag/v1.5). Verify the archive against [linux-arm64.sha256](linux-arm64.sha256) before extracting it. The server and worker form a pair. Replace both together. See the [recipe](../README.md) for the model and two external Engram files.
+Download `beastllama-1214-linux-arm64-v1.5.1.tar.gz` from the [v1.5.1 release](https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama/releases/tag/v1.5.1). Verify the archive against [linux-arm64.sha256](linux-arm64.sha256) before extracting it. The server and worker form a pair. Replace both together. See the [recipe](../README.md) for the model and two external Engram files.
 
-Optional **Unlocked (`v15_ub06`)** overlays (`rank0of2-v15_ub06.ovl` and `rank1of2-v15_ub06.ovl`) are attached to the [v1.5 release](https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama/releases/tag/v1.5) and mirrored on [Hugging Face](https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1214-BeastLlama/tree/main/unlocked/v15_ub06). Their release pins live in [unlocked.json](unlocked.json).
+Optional **Unlocked (`v15_ub06`)** overlays (`rank0of2-v15_ub06.ovl` and `rank1of2-v15_ub06.ovl`) remain hosted on the [v1.5 release](https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama/releases/tag/v1.5) and mirrored on [Hugging Face](https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1214-BeastLlama/tree/main/unlocked/v15_ub06). Their release pins live in [unlocked.json](unlocked.json).
 
 ## Inventory
 
@@ -17,7 +17,7 @@ Optional **Unlocked (`v15_ub06`)** overlays (`rank0of2-v15_ub06.ovl` and `rank1o
 | `kit/wave44.cubin` | 1 | BeastLlama Wave 44 module, required at `/opt/wave44.cubin` on both ranks |
 | `release/fatbin/` | 40 | Historical CUDA images in the v1.0 kit |
 
-From the kit extraction directory, verify the 258 kit files using `sha256sum --strict -c runtime/kit.sha256`. The [preparation step](../prepare/README.md) adds three model-specific files to `kit/`. From inside the extracted engine's `build/` directory, run `sha256sum --strict -c release.sha256`. The [v1.5 build](../engine/README.md) uses 41 CUDA images (adding `dsv41_compact_prep.fatbin`). The server embeds 38 and the worker embeds 24. Each also embeds five standalone cubins.
+From the kit extraction directory, verify the 258 kit files using `sha256sum --strict -c runtime/kit.sha256`. The [preparation step](../prepare/README.md) adds three model-specific files to `kit/`. From inside the extracted engine's `build/` directory, run `sha256sum --strict -c release.sha256`. The [v1.5.1 build](../engine/README.md) reuses the 41 v1.5 CUDA images (including `dsv41_compact_prep.fatbin`). The server embeds 38 and the worker embeds 24. Each also embeds five standalone cubins.
 
 ## Provenance and changes
 

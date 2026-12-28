@@ -1,6 +1,12 @@
-# Rebuild the BeastLlama 1214 v1.5 engine
+# Rebuild the BeastLlama 1214 v1.5.1 engine
 
 One NVIDIA DGX Spark (GB10) can build the Linux ARM64 API server and TP=2 worker. Only the tokenizer is needed from the checkpoint. The build runs offline without starting a service or benchmark. See the [top-level recipe](../README.md) for external assets, two-machine setup and serving settings.
+
+Over v1.5, **v1.5.1 modifies 2 files** (reusing all 41 CUDA fatbins and 5 standalone cubins unchanged):
+
+- **Long concurrent prefill (`TF_DS_V15_LONG_CONC_CHUNK=512`):** `lanes.zig` widens `ordinaryFillCap` to 512 rows for aligned `>24K` text fills (including multi-turn `fine_mode`/`cut`/`compute_end` prompts) while leaving `TF_DS_CONCURRENT_CHUNK=128` intact.
+- **Multi-decoder pacing (`TF_DS_V15_QUEUE_PACE=1`):** `lane_host.zig` lets `advanceEarly` advance `>24K` fills every two decode rounds with `activeCount >= 1` while requests are queued (`queued.len > 0`).
+- **Short cold Vision cut-in (`TF_DS_V15_VISION_CUTIN=1`):** `lane_host.zig` and `lanes.zig` add `fitsColdImages` and allow short (`<=2,048`-token) cold image prompts to cut ahead of parked text parents via the isolated borrowed `image_banks[1]` / `.fill_tail_images` bank.
 
 Over v1.4, **v1.5 adds 1 file and modifies 8 files**:
 
@@ -23,7 +29,7 @@ curl -fL --retry 3 -o work/TensorFold.tar.gz \
 python3 engine/prepare.py work/TensorFold.tar.gz work/source
 ```
 
-Use a new destination. The offline script verifies 1,102 upstream files, applies the cumulative [v1.5 patch](beastllama-v15.patch) without using the parent Git repository and verifies all **1,190 resulting files**.
+Use a new destination. The offline script verifies 1,102 upstream files, applies the cumulative [v1.5.1 patch](beastllama-v151.patch) without using the parent Git repository and verifies all **1,190 resulting files**.
 
 ## Compile on one Spark
 
@@ -48,18 +54,18 @@ The [build script](build.sh) verifies the tokenizer and sources, prepares the 41
 
 ## Compare the build
 
-The v1.5 release build compiled with host **CUDA 13.0.88** (`cuda_13.0.r13.0/compiler.36424714_0`) and Zig 0.17.0, passing 6/6 P06 tokenizer checks, the Zig unit suite (`109/109` on the final Wave 2c incremental test run after `495/495` on the full step-1 run) and all ten build steps. Compare your local manifest against the release digests below.
+The v1.5.1 release build reused the 41 v1.5 CUDA fatbins (compiled on host **CUDA 13.0.88**, `cuda_13.0.r13.0/compiler.36424714_0`) and compiled with Zig 0.17.0, passing 6/6 P06 loaded-tokenizer checks (`vocab=129280`), `503/503` Zig unit tests (`22/22` steps, `135` cached, including new `v1.5.1` tests) and all ten build steps. Compare your local manifest against the release digests below.
 
 | SHA-256 scope | Digest |
 | --- | --- |
 | Selected upstream source inventory | `662bbd779ba7e39f2038bd59349c1942fc0daed7a54df5bb6bc7e535e35df8e2` |
-| [Patched source inventory](source.sha256) | `fb2278d9f62a2e28e49d76e97a3797e39bb078f16668f78b550ddbeae4358ebb` |
-| `beastllama-v15.patch` | `fa2ef3248c898f6306c473917ec25ec93f378a1c14e19bfec3c5b67d408f93c9` |
+| [Patched source inventory](source.sha256) | `57c0da73c4bc9641ab86e54ad727abf48f8e72eb01a697d08c802c2e7dfcf2b6` |
+| `beastllama-v151.patch` | `e6134bf18e1c402544536696a30432b72a7d9d398d836f732ef75a0fc1903aa7` |
 | [Six CUDA inputs](cuda.sha256) | `4ef9868a74665d9e166f01ed1279b1350db10c4b1d1c8d1742c007b3b11026bf` |
 | [41 fatbins](fatbins.sha256) | `de832a594f9753caba6f44643a85d29caf45cc3cad75085cccd7a5d1e03570bf` |
-| `tensorfold-native` | `d15d2d980845b8f9b61cf424cb85333045790aff6ac5188f36641b55327cda28` |
-| `tf-dsv41-lanes` | `3a4d8c7d7278b5e5c64929d64004c37fdf575740803e110856e32387216aeffa` |
-| `beastllama-1214-linux-arm64-v1.5.tar.gz` | `fd5890aaaede7cf463d04cdaad38f9a03f0fe5296fdf918165379eb395dd0806` |
+| `tensorfold-native` | `7008fa76bd8b0f0a3ae546406d40cdcd40df39deaefab1d0f88d86c7f54dfd6e` |
+| `tf-dsv41-lanes` | `f913ed8b78e02b54744ea79d8099e15cc939431ce7eb9f50cda77a900aded41e` |
+| `beastllama-1214-linux-arm64-v1.5.1.tar.gz` | `116254c588527cedbac43dd991482a466b564d92d34f40047627ada9add2a768` |
 
 ### CUDA inputs and reproducibility
 
@@ -78,7 +84,7 @@ The script rejects supplied files with mismatched hashes and compiles from sourc
 
 ### Serving configuration
 
-Keep strict target verification, six routed experts plus the shared expert, `TF_W44_MASS=off`, `TF_R32_ATTN=1`, `TF_R32_ATTN_MODE=comp`, `TF_R32_ATTN_QREG=0`, `TF_R32_ATTN_MIN_ROWS=2048`, `TF_DS_X3GM_NVF4=0`, `TF_RDMA_F16=0`, `TF_DS_GRAPH_CAP=64`, `TF_DS_GRAPHS_PRIME=1` and `TF_DS_X3LD_COMPACT_TILES=1` on both ranks. Leave `EXPERT_TOPP` unset.
+Keep strict target verification, six routed experts plus the shared expert, `TF_W44_MASS=off`, `TF_R32_ATTN=1`, `TF_R32_ATTN_MODE=comp`, `TF_R32_ATTN_QREG=0`, `TF_R32_ATTN_MIN_ROWS=2048`, `TF_DS_X3GM_NVF4=0`, `TF_RDMA_F16=0`, `TF_DS_GRAPH_CAP=64`, `TF_DS_GRAPHS_PRIME=1`, `TF_DS_X3LD_COMPACT_TILES=1`, `TF_DS_V15_LONG_CONC_CHUNK=512`, `TF_DS_V15_QUEUE_PACE=1` and `TF_DS_V15_VISION_CUTIN=1` on both ranks (with `--prompt-cache-gib 1.125`). Leave `EXPERT_TOPP` unset.
 
 Optional `TF_DS_RANK_OVERLAY=/path/to/rank.ovl` loads a read-only `TFDSRK01` delta over a sealed base rank cache. An empty or unset value uses the base cache alone.
 

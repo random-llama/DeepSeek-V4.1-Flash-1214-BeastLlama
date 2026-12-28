@@ -1,10 +1,29 @@
-# BeastLlama 1.5 for DeepSeek V4.1 Flash 1214
+# BeastLlama 1.5.1 for DeepSeek V4.1 Flash 1214
 
-**Benchmarks matter, but how a model feels in your hands matters more.** BeastLlama v1.5 ships **Standard** and opt-in **Unlocked (`v15_ub06`)** on two NVIDIA DGX Sparks using the unchanged v1.0 StageB EXL3 weights, all 384 routed experts (zero pruning) and native DSpark K4 speculative decoding.
+**Benchmarks matter, but how a model feels in your hands matters more.** BeastLlama **v1.5.1** is a focused scheduler, Vision cut-in and prompt-cache hotfix over **v1.5** on the unchanged v1.0 StageB EXL3 weights, unchanged `v15_ub06` Unlocked overlays, all 384 routed experts (zero pruning) and native DSpark K4 speculative decoding.
 
-Across all four official local benchmarks (`TF_DS_GRAPH_CAP=64`), both editions passed with **zero HTTP 503s, zero Xids and zero OOMs**. Worst visible reading pause across four staggered 15K chats fell from **323.2 ms** (v1.4 Standard) to **172.7 ms** (v1.5 Standard) and **167.8 ms** (v1.5 Unlocked). Under **Thinking ON**, `v1.5 Unlocked` scored **96 with 0 warnings** on official Tool-Eval 3.2.0 hardmode, eliminating `TC-58` (still present on both v1.4 and v1.5 Standard at `94`, 1 warning).
+[Install or switch profiles](README.md#quick-start-on-two-dgx-sparks) · [Weights (v1.0)](https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1214-BeastLlama/tree/v1.0) · [Unlocked overlays (HF)](https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1214-BeastLlama/tree/main/unlocked/v15_ub06) · [Build from source](engine/README.md) · [Credits](CREDITS.md) · [v1.5 release](https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama/releases/tag/v1.5) · [Earlier v1.4 notes](https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama/blob/v1.4/RELEASE_NOTES.md)
 
-[Install or switch profiles](README.md#quick-start-on-two-dgx-sparks) · [Weights (v1.0)](https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1214-BeastLlama/tree/v1.0) · [Unlocked overlays (HF)](https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1214-BeastLlama/tree/main/unlocked/v15_ub06) · [Build from source](engine/README.md) · [Credits](CREDITS.md) · [Earlier v1.4 notes](https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama/blob/v1.4/RELEASE_NOTES.md)
+## What changed in v1.5.1
+
+Only two Zig files changed over v1.5 (`zig/src/core/lane_host.zig` and `zig/src/families/dsv41/lanes.zig`). All 41 CUDA fatbins, 5 standalone cubins, StageB weights and `v15_ub06` overlays remain byte-identical.
+
+1. **Short cold Vision cut-in (`TF_DS_V15_VISION_CUTIN=1`):** fixes starvation where `~920`-token Vision helper calls timed out after **120.1 s** behind long concurrent text fills (`V11_TEXT_LEND` skipped images). Adds `fitsColdImages` in `lane_host.zig` and `lanes.zig` (avoiding `fitsImageTail(..., 0, ...)` returning `false` for cold requests) and routes short (`<=2,048`-token) cold image prompts ahead of parked text parents via the isolated borrowed `image_banks[1]` / `.fill_tail_images` bank.
+2. **Concurrent `>24K` prefill chunking (`TF_DS_V15_LONG_CONC_CHUNK=512`):** widens `ordinaryFillCap` to 512 rows for aligned `>24K` text fills (including multi-turn `fine_mode`/`cut`/`compute_end` prompts) while leaving `TF_DS_CONCURRENT_CHUNK=128` intact.
+3. **Multi-decoder queue pacing (`TF_DS_V15_QUEUE_PACE=1`):** extends `advanceEarly` to advance `>24K` prompts every two decode rounds with `activeCount >= 1` while requests are queued (`queued.len > 0`).
+4. **Larger prompt cache (`--prompt-cache-gib 1.125`, `1,152 MiB` per rank):** up from `768 MiB` (`+384 MiB`), reducing eviction churn under concurrent 100K–176K agent sessions while keeping `~4.6–4.8 GiB` free on rank 0 during heavy tests.
+
+### Live `v1.5.1` concurrent verification (Unlocked, two DGX Sparks, `0` errors)
+
+- **Test 1 (short 256-tok decoder + 86,059-tok cold multi-turn + 821-tok PNG Vision + 136-tok text):** `C_vision` cut in (`V11_TEXT_LEND`, `V11_IMAGE_TAIL`) in **`3.526 s`** (was `120.09 s` timeout; exact color/shape answer), `D_short` **`5.609 s`**, `B_cold` (86K, mostly solo after `A_decoder` ended at `2.232 s`) resumed cleanly in **`18.369 s`**, `4,924 MiB` free on rank 0.
+- **Test 2 (2 continuous 1,024-tok decoders + 38,743-tok cold multi-turn + 811-tok PNG Vision):** `C_vision` cut in in **`2.646 s`** (`TTFT 2,450 ms`, exact color/shape answer), both decoders stayed smooth at **`269.5 / 269.3 ms` max gap** (~43 tok/s aggregate during prefill), `B_cold40k` finished cleanly in **`41.382 s`** (~940 tok/s effective under 4-round pacing because `queued.len == 0` after Vision exited), `4,707 MiB` free on rank 0, zero Xids.
+- **Tests:** `zig build test` `503/503` pass (`22/22` steps, `135` cached, incl. new `v1.5.1` tests); P06 loaded-tokenizer `6/6` pass (`vocab=129280`).
+
+## Baseline v1.5 highlights and official benchmarks (unchanged weights)
+
+The official SparkModelBench Protocol 5 and ReceiptBench 0.4.1 tables below were measured on **v1.5** (`TF_DS_GRAPH_CAP=64`, zero HTTP 503s, zero Xids, zero OOMs) and have **not** been rerun for `v1.5.1`. Weights, overlays, kernels and sampling are identical; `v1.5.1` changes only concurrent scheduling, cold Vision cut-in and prompt-cache size.
+
+Across all four official `v1.5` local benchmarks, worst visible reading pause across four staggered 15K chats fell from **323.2 ms** (v1.4 Standard) to **172.7 ms** (v1.5 Standard) and **167.8 ms** (v1.5 Unlocked). Under **Thinking ON**, `v1.5 Unlocked` scored **96 with 0 warnings** on official Tool-Eval 3.2.0 hardmode, eliminating `TC-58` (still present on both v1.4 and v1.5 Standard at `94`, 1 warning).
 
 ## What changed in v1.5
 
@@ -76,12 +95,14 @@ Note: `statement-redact` hit the 300 s turn timeout (`304.5–304.7 s`) while pa
 
 | Artifact | SHA-256 |
 | --- | --- |
-| `beastllama-1214-linux-arm64-v1.5.tar.gz` | `fd5890aaaede7cf463d04cdaad38f9a03f0fe5296fdf918165379eb395dd0806` |
-| `tensorfold-native` (rank 0) | `d15d2d980845b8f9b61cf424cb85333045790aff6ac5188f36641b55327cda28` |
-| `tf-dsv41-lanes` (rank 1) | `3a4d8c7d7278b5e5c64929d64004c37fdf575740803e110856e32387216aeffa` |
-| `engine/beastllama-v15.patch` | `fa2ef3248c898f6306c473917ec25ec93f378a1c14e19bfec3c5b67d408f93c9` |
-| `serve/v15.env` | `3c9177366510132f0066bcc266476ebdecd2f3546be131cd69fbd9d925d49d9b` |
-| `rank0of2-v15_ub06.ovl` (1,226,160,844 B) | `af18b969ff18e862bddebbfd440500456fd0f99cdf408b22825a2b67c62a0306` |
-| `rank1of2-v15_ub06.ovl` (1,226,161,474 B) | `b518d49db336b33f32d588eccbd22c3df453d7723ff5cd8947dbf69676d5b9ba` |
+| `beastllama-1214-linux-arm64-v1.5.1.tar.gz` | `116254c588527cedbac43dd991482a466b564d92d34f40047627ada9add2a768` |
+| `tensorfold-native` (rank 0) | `7008fa76bd8b0f0a3ae546406d40cdcd40df39deaefab1d0f88d86c7f54dfd6e` |
+| `tf-dsv41-lanes` (rank 1) | `f913ed8b78e02b54744ea79d8099e15cc939431ce7eb9f50cda77a900aded41e` |
+| `engine/beastllama-v151.patch` | `e6134bf18e1c402544536696a30432b72a7d9d398d836f732ef75a0fc1903aa7` |
+| `engine/source.sha256` (`1,190` files) | `57c0da73c4bc9641ab86e54ad727abf48f8e72eb01a697d08c802c2e7dfcf2b6` |
+| `serve/v15.env` | `6127221f17a9b41d392f92883054f655475e75528c3f565d0efc009d7057b3e3` |
+| `serve/rank.sh` | `12861ee646eb446699107a37839f492eb1c87c125ba3cd8522f96f1762a58593` |
+| `rank0of2-v15_ub06.ovl` (`v1.5` release, 1,226,160,844 B) | `af18b969ff18e862bddebbfd440500456fd0f99cdf408b22825a2b67c62a0306` |
+| `rank1of2-v15_ub06.ovl` (`v1.5` release, 1,226,161,474 B) | `b518d49db336b33f32d588eccbd22c3df453d7723ff5cd8947dbf69676d5b9ba` |
 
-Thank you to [RunPod](https://www.runpod.io) (RunPod.io) for the on-demand multi-GPU compute behind our speculative drafter training, teacher capture and EXL3 precision calibration and polishing. Your support helps us share BeastLlama freely with the local AI community. All v1.5 training and official local benchmark runs executed on two local DGX Sparks.
+Thank you to [RunPod](https://www.runpod.io) (RunPod.io) for the on-demand multi-GPU compute behind our speculative drafter training, teacher capture and EXL3 precision calibration and polishing. Your support helps us share BeastLlama freely with the local AI community. All v1.5 and v1.5.1 builds, official local benchmark runs and live concurrency checks executed on two local DGX Sparks.

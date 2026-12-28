@@ -24,6 +24,8 @@ from serve import node
 MASTER = "10.0.0.1"
 WORKER = "test@10.0.0.2"
 HEAD_MODE = "V14_FAIR_SHORT_C8 mode=2"
+V151_QUEUE = "V151_QUEUE_FIX rank=0 long_chunk=512 vision_cutin=1"
+V151_HOST = "V151_HOST_QUEUE_FIX queue_pace=1 vision_cutin=1"
 COMPACT_MARK = "V15_X3LD_COMPACT_TILES rank={rank} max_r=64 ready"
 WORKER_LOAD = ('{"rank": 1, "loaded_s": 64.1, "pool": 1050624, "drafts": true, '
                '"arena_used": 6833899084, "arena_reserved": 6836587776}')
@@ -156,14 +158,17 @@ class Switch(unittest.TestCase):
                 data = {"Id": "cid", "Config": {"Env": [path]}, "Mounts": [mount],
                         "State": {"Status": "running", "StartedAt": "now"}}
                 actual = self.files[rank]
-                standard = b"OTHER=private\0TF_DS_V14_FAIR_SHORT_C8=2\0TF_DS_GRAPHS_PRIME=1\0TF_DS_X3LD_COMPACT_TILES=1\0"
+                standard = (b"OTHER=private\0TF_DS_V14_FAIR_SHORT_C8=2\0TF_DS_GRAPHS_PRIME=1\0"
+                            b"TF_DS_X3LD_COMPACT_TILES=1\0TF_DS_V15_LONG_CONC_CHUNK=512\0"
+                            b"TF_DS_V15_QUEUE_PACE=1\0TF_DS_V15_VISION_CUTIN=1\0")
                 env = standard + path.encode() + b"\0"
 
                 def fake_exec(*args, **kwargs):
                     if args[1] == "logs":
                         self.assertTrue(kwargs["logs"])
+                        extra = [HEAD_MODE, V151_QUEUE, V151_HOST] if rank == 0 else [WORKER_LOAD]
                         return "\n".join([marker, *node.startup_markers(rank),
-                                          COMPACT_MARK.format(rank=rank), WORKER_LOAD])
+                                          COMPACT_MARK.format(rank=rank), *extra])
                     self.assertEqual(args[:6], ("docker", "exec", "cid", "python3", "-IB", "-c"))
                     def file(name, mode):
                         self.assertIn(name, ("/proc/1/environ", node.OVERLAY_PATH))
@@ -233,7 +238,7 @@ class Switch(unittest.TestCase):
                 compact = COMPACT_MARK.format(rank=rank)
                 logs.return_value = k4 + "\n" + dense
                 self.assertFalse(node.ready(rank, data))
-                logs.return_value += "\n" + (HEAD_MODE if rank == 0 else WORKER_LOAD)
+                logs.return_value += "\n" + (f"{HEAD_MODE}\n{V151_QUEUE}\n{V151_HOST}" if rank == 0 else WORKER_LOAD)
                 self.assertFalse(node.ready(rank, data))
                 logs.return_value += "\n" + compact
                 self.assertTrue(node.ready(rank, data))
@@ -244,7 +249,7 @@ class Switch(unittest.TestCase):
                     logs.return_value = bad
                     with self.assertRaises(RuntimeError):
                         node.ready(rank, data)
-                logs.return_value = k4 + "\n" + dense + "\n" + (HEAD_MODE if rank == 0 else WORKER_LOAD) + "\n" + compact.replace("max_r=64", "max_r=32")
+                logs.return_value = k4 + "\n" + dense + "\n" + (f"{HEAD_MODE}\n{V151_QUEUE}\n{V151_HOST}" if rank == 0 else WORKER_LOAD) + "\n" + compact.replace("max_r=64", "max_r=32")
                 with self.assertRaisesRegex(RuntimeError, "compact tile"):
                     node.ready(rank, data)
             head = "\n".join(node.startup_markers(0)) + "\n" + COMPACT_MARK.format(rank=0) + "\n"
@@ -254,7 +259,13 @@ class Switch(unittest.TestCase):
                 logs.return_value = head + mode
                 with self.assertRaisesRegex(RuntimeError, "scheduling profile"):
                     node.ready(0, data)
-            logs.return_value = head + HEAD_MODE
+            logs.return_value = head + HEAD_MODE + "\n" + V151_QUEUE.replace("512", "256") + "\n" + V151_HOST
+            with self.assertRaisesRegex(RuntimeError, "queue profile"):
+                node.ready(0, data)
+            logs.return_value = head + HEAD_MODE + "\n" + V151_QUEUE + "\n" + V151_HOST.replace("pace=1", "pace=0")
+            with self.assertRaisesRegex(RuntimeError, "host queue profile"):
+                node.ready(0, data)
+            logs.return_value = head + HEAD_MODE + "\n" + V151_QUEUE + "\n" + V151_HOST
             response.read.return_value = json.dumps(dict(status, warming=True))
             self.assertFalse(node.ready(0, data))
             response.read.return_value = json.dumps(dict(status, model="wrong"))
@@ -426,13 +437,17 @@ class Switch(unittest.TestCase):
     def test_v15_environment_and_both_dry_runs(self):
         serve = Path(__file__).resolve().parent / "serve"
         data = (serve / "v15.env").read_bytes()
-        addition = b"TF_DS_V14_FAIR_SHORT_C8=2\nTF_DS_GRAPHS_PRIME=1\nTF_DS_X3LD_COMPACT_TILES=1\n"
+        addition = (b"TF_DS_V14_FAIR_SHORT_C8=2\nTF_DS_GRAPHS_PRIME=1\nTF_DS_X3LD_COMPACT_TILES=1\n\n"
+                    b"# v1.5.1 concurrent long-prefill + short vision cut-in hotfix (2026-12-28)\n"
+                    b"TF_DS_V15_LONG_CONC_CHUNK=512\nTF_DS_V15_QUEUE_PACE=1\nTF_DS_V15_VISION_CUTIN=1\n")
         self.assertTrue(data.endswith(addition))
-        # The preceding 315 settings must match the v1.3 profile in order.
+        # The preceding 315 settings match the v1.3 profile except BEAST_PROMPT_CACHE_GIB=1.125.
         original = [line for line in data.removesuffix(addition).splitlines(keepends=True)
                     if line.strip() and not line.startswith(b"#")]
         self.assertEqual(len(original), 315)
-        self.assertEqual(hashlib.sha256(b"".join(original)).hexdigest(),
+        self.assertIn(b"BEAST_PROMPT_CACHE_GIB=1.125\n", original)
+        restored = [b"BEAST_PROMPT_CACHE_GIB=0.75\n" if ln == b"BEAST_PROMPT_CACHE_GIB=1.125\n" else ln for ln in original]
+        self.assertEqual(hashlib.sha256(b"".join(restored)).hexdigest(),
                          "2663e5206f0c9201823efa55cfc8cf9b3765a64ec09b0f6d57bcf691c6a9d9d8")
         self.assertEqual(q.ROOT.name, node.SERVICE)
         self.assertEqual(node.SERVICE, "beastllama-1214-v1.5")
@@ -443,7 +458,8 @@ class Switch(unittest.TestCase):
         env.update(MODEL="/model", KIT="/kit", RANK_DIR="/cache", ENGRAM="/engram", TF_TP_MASTER=MASTER,
                    NCCL_SOCKET_IFNAME="eth0", TF_RDMA_DEVICES="a,b", TF_DS_V14_FAST_STREAM="1",
                    TF_DS_V14_FAIR_SHORT_C8="1", TF_DS_V14_TRACE="1",
-                   TF_DS_GRAPHS_PRIME="0", TF_DS_X3LD_COMPACT_TILES="0")
+                   TF_DS_GRAPHS_PRIME="0", TF_DS_X3LD_COMPACT_TILES="0",
+                   TF_DS_V15_LONG_CONC_CHUNK="0", TF_DS_V15_QUEUE_PACE="0", TF_DS_V15_VISION_CUTIN="0")
         for rank in ("0", "1"):
             output = subprocess.check_output([str(bash), "--noprofile", "--norc", "rank.sh", rank, "--dry-run"],
                                              env=env, cwd=serve, text=True)
@@ -452,7 +468,12 @@ class Switch(unittest.TestCase):
                              ["TF_DS_V14_FAIR_SHORT_C8=2"])
             self.assertIn("TF_DS_GRAPHS_PRIME=1", lines)
             self.assertIn("TF_DS_X3LD_COMPACT_TILES=1", lines)
+            self.assertIn("TF_DS_V15_LONG_CONC_CHUNK=512", lines)
+            self.assertIn("TF_DS_V15_QUEUE_PACE=1", lines)
+            self.assertIn("TF_DS_V15_VISION_CUTIN=1", lines)
             self.assertIn("TF_DS_GRAPH_CAP=64", lines)
+            if rank == "0":
+                self.assertIn("--prompt-cache-gib 1.125", output)
             self.assertNotIn("TF_DS_RANK_OVERLAY", output)
 
     def test_opt_in_fetch_once_no_standard_or_check_fetch(self):
