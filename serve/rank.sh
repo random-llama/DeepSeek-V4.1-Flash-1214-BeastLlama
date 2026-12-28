@@ -53,9 +53,9 @@ fi
 unset "${!TF_@}" "${!TENSORFOLD_@}" EXPERT_TOPP
 while IFS= read -r line; do
   [[ -z $line || $line == '#'* ]] && continue
-  [[ $line =~ ^[A-Z_][A-Z0-9_]*=[a-zA-Z0-9_.,-]*$ ]] || fail "invalid v14.env entry"
+  [[ $line =~ ^[A-Z_][A-Z0-9_]*=[a-zA-Z0-9_.,-]*$ ]] || fail "invalid v15.env entry"
   settings+=("$line")
-done < "$root/v14.env"
+done < "$root/v15.env"
 export "${settings[@]}"
 
 if [[ $rank == 1 ]]; then

@@ -1,7 +1,16 @@
-BeastLlama 1214, TensorFold v1.4 engine sources
+BeastLlama 1214, TensorFold v1.5 engine sources
 Copyright 2026 Random Llama Software, LLC
 Engineered by Robert Hattala, https://randomllama.dev
-Released changes dated 2026-12-22 (c66a), 2026-12-23 (c81b / v1.1), 2026-12-24 (v1.2 / r0e1), 2026-12-25 (v1.2.1) and 2026-12-25 (v1.3)
+Released changes dated 2026-12-22 (c66a), 2026-12-23 (c81b / v1.1), 2026-12-24 (v1.2 / r0e1), 2026-12-25 (v1.2.1), 2026-12-25 (v1.3), 2026-12-26 (v1.4) and 2026-12-27 (v1.5).
+2026-12-27 (v1.5) adds 1 file and modifies 8 files over v1.4:
+* Added: zig/kernels/cuda/dsv41/compact_prep.cu
+* Modified: zig/build/cuda.zig, zig/src/cuda/kernels.zig,
+  zig/kernels/cuda/dsv41/pfdense_fp8.cuh,
+  zig/kernels/cuda/dsv41/x3gm/x3gm3_fp8.cu,
+  zig/src/core/lane_host.zig,
+  zig/src/families/dsv41/exl3_experts.zig,
+  zig/src/families/dsv41/lanes.zig,
+  zig/src/families/dsv41/model.zig
 2026-12-26 (v1.4) modifies the short-prompt scheduler in zig/src/families/dsv41/lanes.zig and model.zig.
 The v1.4 sampling checks also change
 * zig/src/core/engine_api.zig
@@ -20,6 +29,39 @@ and grants when redistributing. The historical notices cover larger upstream
 projects. Only their applicable terms and attributions follow the files here.
 The CUDA toolkit, model data, third-party runtime assets and benchmark projects
 are separate works with their own terms.
+
+v1.5 additions dated 2026-12-27
+
+* Compact decode live tiles (TF_DS_X3LD_COMPACT_TILES=1): adds standalone
+  zig/kernels/cuda/dsv41/compact_prep.cu (41st fatbin,
+  dsv41_compact_prep.fatbin, SHA-256
+  e243bf40e2ec375943742b916773a4cc47b1ef9971188fceff8a340151313ce1, sm_121a,
+  46 regs, 0 spills, 23,136 B smem) covering strict TP2 target R=17..64,
+  stride 16, mt=1, 385 expert IDs and 7 slots. Adapts the compact live tile
+  idea credited to wojo/ArcFlash-DSV41-1214-4M-2x-Spark (Apache-2.0, patch
+  0258).
+* sm_121a MXFP8 unit-scale MMA update in pfdense_fp8.cuh and x3gm3_fp8.cu
+  (Apache-2.0, adapted from wojo/ArcFlash-DSV41-1214-4M-2x-Spark, patch 0252).
+* Graph priming (TF_DS_GRAPHS_PRIME=1) in model.zig with matching in_verify
+  and host-buffer sync guards, while keeping TF_DS_GRAPH_CAP=64 in serve/v15.env
+  so unified memory stays clear under ReceiptBench Tool-Eval (reverting an
+  interim cap=256 experiment that exhausted the 3,072 MiB prepare floor).
+* Sampled prefix cache & concurrent peer callPrefixPlan in lanes.zig and
+  lane_host.zig: unlocks prefix reuse for sampled chat with top_k <= 64,
+  protects untracked live stripe borrows (reuse.saved), fixes encMidBetween
+  warm-delta row accounting, and adds Wave 2c single idle warm cut-in with a
+  1-decode-round cooldown ahead of an idle cold head.
+* Rebuilt all 41 CUDA fatbins on host CUDA 13.0.88 (Zig 0.17.0); the 5
+  standalone cubins (ordered48, chain58, mhc_finish, gu160, engram_bf16) are
+  unchanged from v1.3/v1.4.
+* Published v1.5 ELFs: tensorfold-native
+  (d15d2d980845b8f9b61cf424cb85333045790aff6ac5188f36641b55327cda28, 38
+  embedded fatbins) and tf-dsv41-lanes
+  (3a4d8c7d7278b5e5c64929d64004c37fdf575740803e110856e32387216aeffa, 24
+  embedded fatbins).
+* Paired Unlocked overlay profile v15_ub06 (TFDSRK01, 258 entries per rank,
+  1,226,139,648 payload bytes per rank) published via runtime/unlocked.json
+  for opt-in use alongside the unchanged StageB v1.0 base weights.
 
 v1.3 additions dated 2026-12-25
 

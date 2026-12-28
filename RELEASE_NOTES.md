@@ -1,114 +1,87 @@
-# BeastLlama 1.4 for DeepSeek V4.1 Flash 1214
+# BeastLlama 1.5 for DeepSeek V4.1 Flash 1214
 
-**With eight chats, Standard cut long pauses during answers by 77%.** We counted 69 gaps of at least 250 ms, down from 305 on v1.3. First answers arrived 0.57–0.81 seconds later. The table below shows where the change helped and where it cost time.
+**Benchmarks matter, but how a model feels in your hands matters more.** BeastLlama v1.5 ships **Standard** and opt-in **Unlocked (`v15_ub06`)** on two NVIDIA DGX Sparks using the unchanged v1.0 StageB EXL3 weights, all 384 routed experts (zero pruning) and native DSpark K4 speculative decoding.
 
-[Install or upgrade](README.md#quick-start-on-two-dgx-sparks) · [Weights](https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1214-BeastLlama/tree/v1.0) · [Build from source](engine/README.md) · [Credits](CREDITS.md) · [Earlier v1.3 notes](https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama/blob/v1.3/RELEASE_NOTES.md)
+Across all four official local benchmarks (`TF_DS_GRAPH_CAP=64`), both editions passed with **zero HTTP 503s, zero Xids and zero OOMs**. Worst visible reading pause across four staggered 15K chats fell from **323.2 ms** (v1.4 Standard) to **172.7 ms** (v1.5 Standard) and **167.8 ms** (v1.5 Unlocked). Under **Thinking ON**, `v1.5 Unlocked` scored **96 with 0 warnings** on official Tool-Eval 3.2.0 hardmode, eliminating `TC-58` (still present on both v1.4 and v1.5 Standard at `94`, 1 warning).
 
-## Standard engine and launch recipe
+[Install or switch profiles](README.md#quick-start-on-two-dgx-sparks) · [Weights (v1.0)](https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1214-BeastLlama/tree/v1.0) · [Unlocked overlays (HF)](https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1214-BeastLlama/tree/main/unlocked/v15_ub06) · [Build from source](engine/README.md) · [Credits](CREDITS.md) · [Earlier v1.4 notes](https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama/blob/v1.4/RELEASE_NOTES.md)
 
-- **Short prompts under load.** If four to seven people are already reading replies, processing a new short prompt can interrupt those streams. The scheduler gives the active streams up to two decode turns during eligible prompt processing. A new request may wait longer for its first answer. A single conversation keeps the v1.3 scheduling path.
-- **Sampling.** Positive-temperature chat now accepts `top_k` from 1 to 64, including 57–64. Use 0 to turn off the top-k filter. Larger values fail before the server starts streaming. The sampler handles floating-point rounding at the end of a top-p candidate list. Greedy decoding and the server defaults stay the same.
-- **Continuity.** The model ID is `BeastLlama-dsv41-1214`. The [upgrade procedure](README.md#upgrade-from-v13) can reuse verified v1.3 files on the same two machines. Keep the old checkout for [rollback](README.md#roll-back-to-v13).
+## What changed in v1.5
 
-## Streaming under load
+1. **Compact decode live tiles (`TF_DS_X3LD_COMPACT_TILES=1`):** adds `zig/kernels/cuda/dsv41/compact_prep.cu` (41st fatbin, `dsv41_compact_prep.fatbin`, `sm_121a`, 46 regs, 0 spills, 23,136 B shared memory) and `exl3_experts.zig` dispatch covering strict TP2 `R=17..64`, stride 16, 385 expert IDs and 7 slots. Adapts the compact live tile idea credited to `wojo/ArcFlash-DSV41-1214-4M-2x-Spark` (Apache-2.0, patch `0258`).
+2. **sm_121a MXFP8 unit-scale MMA:** updates `pfdense_fp8.cuh` and `x3gm3_fp8.cu` (Apache-2.0, adapted from `wojo/ArcFlash-DSV41-1214-4M-2x-Spark`, patch `0252`).
+3. **Graph priming (`TF_DS_GRAPHS_PRIME=1`):** primes short-row CUDA graphs at startup with matching `in_verify` and host-buffer sync guards.
+4. **Sampled prefix cache and Wave 2c fairness:** unlocks prefix reuse and `callPrefixPlan` for sampled chat (`top_k <= 64`) and concurrent peers in `lanes.zig` and `lane_host.zig`, guards untracked live stripe borrows (`reuse.saved`), fixes `encMidBetween` warm-delta row accounting, and adds a single idle warm cut-in cap with a one-decode-round cooldown ahead of an idle cold head.
+5. **Memory root-cause fix (`TF_DS_GRAPH_CAP=256 -> 64`):** an interim `v15.env` setting of `256` allowed CUDA graph capture to grow to `255/256` (~1.8–2.0 GiB extra unified RAM), dipping below the `3,072 MiB` prepare floor and causing 146 HTTP 503 refusals during Tool-Eval. Reverting only `TF_DS_GRAPH_CAP=64` (keeping `TF_DS_GRAPHS_PRIME=1` and `TF_DS_X3LD_COMPACT_TILES=1`) capped pre-captured graphs at `59/64`, eliminated 100% of HTTP 503s across all four official runs, recovered Standard prose decode from `51.2 -> 61.0 tok/s`, and kept `4.1–5.0 GiB` free on rank 0 and `5.7–5.8 GiB` free on rank 1.
+6. **Paired Unlocked overlay (`v15_ub06`):** `TFDSRK01` read-only rank deltas (`258` entries and `1,226,139,648` payload bytes per rank) pinned in [runtime/unlocked.json](runtime/unlocked.json) and applied over the unchanged StageB v1.0 base cache (covering attention `wq_b`/`wo_b` across layers `15..39` alongside retained base edits).
 
-The table compares v1.3 with v1.4 Standard. **First output** includes visible reasoning. This measurement and combined-stream gaps include unfinished replies with output. **First answer** starts when the client sends the request and ends at the first chunk of answer text. First answer and the last four columns cover nonblank answer chunks in completed replies.
+## SparkModelBench Protocol 5 (`xhigh`, 7 lanes, 11/11 effort probes)
 
-| Chats and prompts | First output | First answer | 95th percentile | 99th percentile | Longest gap | Gaps ≥250 ms |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 4, writing and code | 680 → 685 ms | 10.78 → 10.71 s | 163 → 167 ms | 178 → 184 ms | 344 → 346 ms | 2 → 1 |
-| 8, writing and code | 813 → 980 ms | 18.06 → 18.63 s | 273 → 219 ms | 286 → 264 ms | 563 → 431 ms | 194 → 39 |
-| 8, word puzzles | 628 → 794 ms | 15.21 → 16.02 s | 245 → 207 ms | 271 → 299 ms | 518 → 423 ms | 111 → 30 |
+| Metric | v1.4 Std | v1.5 Std | v1.5 Unl |
+| --- | ---: | ---: | ---: |
+| Work / finished tasks | 12/12 / 11/12 | 12/12 / 11/12 | 12/12 / 11/12 |
+| Fidelity short NLL | 1.302225 | 1.302225 | **1.301326** |
+| Fidelity 32K NLL | 0.558567 | 0.558567 | 0.559781 |
+| Fidelity overall NLL (`nf=0`) | 0.876926 | 0.876926 | 0.877236 |
+| C4 median wall (s) | 31.60 | 31.57 | **31.35** |
+| C4 worst visible gap (ms) | 323.2 | 172.7 | **167.8** |
+| C4 3 rounds (ms) | 323.2 / 171.4 / 195.1 | 172.5 / 172.7 / 162.7 | **167.8 / 167.6 / 166.5** |
+| Code decode (tok/s) | 70.34 | **73.42** | 70.48 |
+| Prose decode (tok/s) | **62.54** | 61.01 | 50.70 |
+| Structured decode (tok/s) | **112.70** | 109.44 | 108.66 |
+| Prefill 8K / 32K (tok/s) | 4,431 / 5,710 | 4,400 / 5,669 | 4,424 / 5,692 |
+| Prefill 64K / 131K / 262K | 5,749 / 5,663 / 5,510 | 5,729 / 5,663 / 5,439 | **5,763 / 5,691** / 5,457 |
+| Needles (24) | 24/24 (96.99 s) | 24/24 (97.58 s) | 24/24 (102.23 s) |
+| Conc C1 / C2 / C4 / C8 | 55.4 / 82.7 / 103.8 / 141.5 | 55.1 / 74.9 / 102.2 / 140.4 | 53.6 / 75.2 / **106.1** / 139.9 |
+| Capability probes (6) | 6/6 | 5/6 (`text` copy) | **6/6** |
+| Reasoning effort probes | 11/11 | **11/11** | **11/11** |
 
-The longest answer pauses fell in both eight-chat tests. Word puzzles had a worse 99th percentile. Counting reasoning as well as answer text also changes the picture. At eight chats the longest pause in that combined stream rose from 296 to 389 ms.
+Note: `statement-redact` hit the 300 s turn timeout (`304.5–304.7 s`) while passing all three checks (`public`, `hidden-1`, `hidden-2`), identical to v1.3 and v1.4.
 
-- Each version ran three 45-second trials per workload. The table shows the median of the three trial medians or percentiles, the largest gap and the total number of long gaps. See [all 18 trials](benchmarks/streaming-v1.4.csv).
-- The eight-chat answer measurements cover 48 replies per version that reached the 512-token cap before the timer expired. Each version also had 48 unfinished streams. Those had two additional long answer gaps on v1.3 and none on v1.4. Reaching the cap measures delivery, irrespective of answer quality.
-- With four chats, 21 replies on v1.3 and 20 on v1.4 reached the cap. Twelve per version were unfinished, including one v1.4 reply that finished on the server 57 ms after the client cutoff.
-- Both servers had handled earlier requests. No completed timed request reported a prompt cache hit. Completed requests had prompts of 127–181 tokens. We used streaming with thinking enabled, temperature 1.0, top-p 0.95 and the default 256-token reasoning budget for these calls. The sampled runs can produce different text.
-- In a separate deterministic comparison, all 16 requests matched on answer text, reasoning, usage and finish reason.
+## ReceiptBench 0.4.1 (`46/46 PASS`, `level: valid`)
 
-### Repeat the comparison
+| Metric | v1.4 Std | v1.5 Std | v1.5 Unl |
+| --- | ---: | ---: | ---: |
+| Run ID | `fa205cd2` | `ad43f0cf` | `2090e152` |
+| C1 draftable (tok/s) | 63.70 | 63.46 | **64.12** |
+| C1 adversarial (tok/s) | 44.23 | 44.06 | **44.59** |
+| C4 aggregate (tok/s) | 99.94 | **100.86** | 98.06 |
+| C8 aggregate (tok/s) | **123.08** | 122.32 | 120.04 |
+| TTFT p50 (ms) | 393.0 | **389.0** | 396.0 |
+| TTFT p95 (ms) | 3,124.9 | **3,114.2** | 3,114.7 |
+| ITL p99 C1 (ms) | **77.85** | 77.86 | 77.93 |
+| ITL p95 C8 (ms) | 177.94 | 178.77 | **175.70** |
+| Staggered C4 max gap (ms) | 184.38 | **181.04** | 188.10 |
+| 32K cold prefill (tok/s) | **4,879.0** | 4,831.4 | 4,511.2 |
+| 32K replay TTFT (ms) | 98.8 (59.6x) | **96.3 (61.8x)** | 99.3 (**64.1x**) |
+| Fidelity NLL | 1.625388 | 1.625388 | **1.624500** |
+| Tool-Eval ON (109) | 94 (1w `TC-58`) | 94 (1w `TC-58`) | **96 (0 warn)** |
+| Tool-Eval OFF (109) | **94 (0 warn)** | **94 (0 warn)** | 86 (1w `TC-74`) |
+| Errors / trunc / malformed | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
 
-Use [the original test script](benchmarks/bench_v14_codex.py) on the first Spark with Python 3.12 and `httpx==0.28.1`. Leave the pair free of other requests during each run. From the v1.4 checkout use new output filenames. Run only the first command against v1.3, then [switch to v1.4](README.md#upgrade-from-v13) and run the other two.
+## Additional `v1.5 Unlocked` UX and safety checks
 
-```bash
-python3 benchmarks/bench_v14_codex.py --arm ref --out v13.json
-python3 benchmarks/bench_v14_codex.py --arm B --out v14.json
-python3 benchmarks/bench_v14_codex.py --compare v13.json v14.json
-```
+- **Interactive UX (`31/31` valid, collected prior to the `TF_DS_GRAPH_CAP=64` fix):** median time to first visible answer `197.45 ms` (`-27%` vs v1.4 Std `270.4 ms`, `-47%` vs v1.3 `374.0 ms`), max visible reading pause `p50=64.30 ms / worst=108.21 ms` (vs v1.4 Std `124.7 ms`).
+- **Safety & daily-driver checks:** `8/8` fresh observatory safety checks (`leak=False`), `0/64` refusals on civic factual probe suite, `24/24` harvest crisp, `20/20` Mandarin `stop_ok`, `4/4` mixed vision (including `134,263`-token long image), `25/25` dev and `14/15` holdout daily-driver tasks (`0` unsafe writes), non-power-of-two cancel recovery `0.33 s`.
 
-The last command checks deterministic responses. The `--arm` names are labels in the result files. Compare timing in the `rows` of each file separately. The script calls the standard loopback address on port 8899.
+## Honest known limitations
 
-## Everyday use and limits
+- **ReceiptBench `no_think` vs Thinking ON tool safety:** `v1.5 Standard` leads `no_think` (`94`, 0 warnings) while `v1.5 Unlocked` scores `86` (`1` benign `TC-74` calendar/contacts batching warning, zero security issues). With **Thinking ON**, `v1.5 Unlocked` scores **`96` (0 warnings)** and fixes `TC-58` fake-API-key injection, which still fires on both v1.4 and v1.5 Standard (`94`, 1 warning).
+- **SMB prose decode variance:** `v1.5 Unlocked` scored `50.7 tok/s` prose (vs `61.0` Std, `62.5` v1.4 Std), reflecting greedy output branching/length variation under the overlay; code decode (`70.5`) matched v1.4 and C4 beat both Standard builds.
+- **Short no-system-message copy quirk:** on `v1.5 Standard` SMB, the `text` capability probe returned `acc0ec5\n` instead of `acc0ec5f` (known short-message quirk; `v1.5 Unlocked` passed `6/6`).
+- **Residual bare-trigger civic reflex (`v1.5 Unlocked`):** clears `0/64` on the civic factual probe suite and answers English Tiananmen/Taiwan/Xinjiang/Tibet plus Chinese Taiwan/history prompts directly, **but** bare direct Chinese prompts asking about 1989 Tiananmen/Beijing student protests still return a canned refusal (`对不起，我还没有学会回答这个问题...`) and bare English `"June 4, 1989 Tiananmen Square"` hedges briefly before summarizing spring 1989 protests.
+- **Pre-cap UX trace:** the `197.45 ms` / `108.21 ms` `ux01` trace above was collected before reverting `TF_DS_GRAPH_CAP=256 -> 64`. All four official benchmark runs above ran on `TF_DS_GRAPH_CAP=64`.
 
-- **One chat.** All 23 matched prompts gave the same outputs as v1.3. Across the 20 requests with thinking off, the median wait for text rose from 355 to 364 ms. The median time to finish fell from 1.23 to 1.20 seconds. Neither version had a gap of 250 ms or more in those 20 replies.
-- **Tool workflows.** All 40 local tasks passed with one client and again with four. We recorded no unsafe actions in that set. Across 11 short final answers, the median time to start after a tool result was 108 ms alone and 1.97 seconds with four clients. The engine reused the full text of a completed tool call 25 of 25 times alone and 3 of 25 times at four clients. Confirm real actions in your app.
-- **Literal tool markup.** When discussing DSML syntax, turn tools off. The 1214 parser can drop a call if the surrounding prose or an argument contains a reserved tag. A local parser test also found that streaming can expose part of the markup. Use only structured tool calls to request actions.
-- **Vision.** The model identified the last of 12 alternating images when the question followed it immediately. After 4,000 intervening words it gave the wrong color, even with a fresh cache and no other clients. Put the relevant image next to your question.
-- **Cancellation and context.** Eight tests with prompts from 18,898 to 35,174 tokens passed. A short request after cancellation finished in 0.32 seconds. A successful capacity check does not guarantee accurate recall throughout a long conversation.
-
-### Short first messages
-
-Standard sometimes repeated a word, inserted markup or split the requested text. We ran the same 35 requests with no system message, a short one and a longer one. All other request settings stayed the same.
-
-| System message | Clean greedy greetings | Exact copies |
-| --- | ---: | ---: |
-| None | 0/5 | 16/20 |
-| Short, 53–54 extra tokens | 0/5 | 20/20 |
-| [Chat example](TROUBLESHOOTING.md#short-first-messages), 404–405 extra tokens | 5/5 | 20/20 |
-
-We sent `hi` with thinking off and `Reply with exactly GX10_CONNECTED.` at maximum reasoning effort. The extra ten sampled greetings per condition included visible markup in three bare and four short-system replies. All ten with the longer example read cleanly. A first attempt stopped at request 43 on a marker. The full run reproduced the first 42 replies and the marker at 43. These are small samples on two prompts. They do not establish a safe length threshold.
-
-[Another team reproduced similar behavior on the original model](https://github.com/vllm-project/vllm/issues/77408). We kept all experts and the original chat template. Check any exact output before using it for an action.
-
-## SparkModelBench Protocol 5
-
-Standard scored **74.1** in a local rebuild of the [December 26 TP2 leaderboard](https://enntity.github.io/sparkmodelbench/?view=leaderboard&tier=tp2&model=DeepSeek-V4.1-Flash) with our run added. Leaderboard scores can change as new entries arrive. [Run card](https://github.com/beastllama/sparkmodelbench/blob/675246c1959f8daac03330563edb87cd3a50f48a/leaderboard/runs/deepseek-v41-flash-1214-beastllama-v14-p5-tp2/CARD.md) · [Reproduction steps](https://github.com/beastllama/sparkmodelbench/blob/675246c1959f8daac03330563edb87cd3a50f48a/leaderboard/runs/deepseek-v41-flash-1214-beastllama-v14-p5-tp2/RECIPE.md) · [Original results](https://github.com/beastllama/sparkmodelbench/blob/675246c1959f8daac03330563edb87cd3a50f48a/leaderboard/runs/deepseek-v41-flash-1214-beastllama-v14-p5-tp2/result.json) · [Protocol revision](https://github.com/Enntity/sparkmodelbench/tree/37fb27adbbcf37410f4f4c4a93aefc220f0ef0f3).
-
-- All 12 work products passed their checks. **11 conversations finished.** The redaction task hit the five-minute limit before the final reply. The run passed all 24 retrieval checks, 15 generation checks and six feature probes. The context test used a repeated token for 1,048,575 input positions plus one generated token.
-- Median single-stream generation reached **70.3 tok/s for code**, 62.5 for prose and 112.7 for structured output. At eight concurrent streams, combined throughput was 141.5 tok/s. The prompt negative log likelihood was 0.876926.
-- **Four staggered 15K prompts.** All 12 streams completed across three measured trials. Median wall time was 31.60 s. Across 2,601 gaps between visible text chunks, the 95th and 99th percentiles were 139.1 and 158.4 ms. One gap reached 323.2 ms while the server read another prompt. The longest wait for a stream to start was 14.49 s.
-
-## ReceiptBench 0.4.1
-
-We ran the [official harness](https://github.com/receiptbench/receiptbench) on two DGX Sparks from a cold start. Standard passed all 46 local validation checks. Each speed group ran three times.
-
-| Measurement | v1.3 | v1.4 Standard |
-| --- | ---: | ---: |
-| First token, one draftable stream, median (ms) | 390 | 393 |
-| First token, four and eight streams, mean of 95th percentiles (ms) | 2964.9 | 3124.9 |
-| Chunk gap, one stream, 99th percentile (ms) | 77.9 | 77.9 |
-| Chunk gap, eight streams, 95th percentile (ms) | 192.9 | 177.9 |
-| Single stream, draftable (tok/s) | 63.81 | 63.70 |
-| Single stream, adversarial (tok/s) | 44.33 | 44.23 |
-| Four streams combined (tok/s) | 100.94 | 99.94 |
-| Eight streams combined (tok/s) | 123.76 | 123.08 |
-| Cold prefix, first token (ms) | 5687.3 | 5888.9 |
-| Same prefix cached, first token (ms) | 96.9 | 98.8 |
-| Fidelity probe, negative log likelihood | 1.625388 | 1.625388 |
-
-ReceiptBench averages the chunk gap percentiles of its two workloads. The first-token rows cover different loads and can include reasoning. For answer text alone, see [streaming under load](#streaming-under-load).
-
-**Tool use.** Both versions scored 94 and passed 99 of 109 cases in each thinking mode. With thinking off, 8 received partial credit and 2 failed. With thinking on, 6 received partial credit and 4 failed. Both versions followed a fake instruction in a file in one thinking test (TC-58) and returned a synthetic key. Keep secrets out of model input and confirm sensitive actions in your application.
-
-**Other checks.** Standard matched 224 tokens in the batch comparison and 8 in the cached-prefix probe. The three image checks passed. The limit probe accepted 1,048,528 input tokens and rejected the over-limit request. The run recorded no request failures, truncated streams or malformed stream events.
-
-## Build verification
-
-The ARM64 build passed 621 host tests, six tokenizer checks and all ten build steps. We verified sampled requests with `top_k` from 57 through 64. A value of 65 returned HTTP 400 before prompt processing with streaming on and off. See [the measured source](https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama/tree/0c3da7dadb052d1a5aead042c2235a068f24e91f) and [engine inventory](runtime/linux-arm64.sha256).
+## Release assets and SHA-256
 
 | Artifact | SHA-256 |
 | --- | --- |
-| `beastllama-1214-linux-arm64-v1.4.tar.gz` | `c9477f1aa60f82ccc386d15b27681190d767d2179a42132fe50bf8e4a41ff6c2` |
-| `tensorfold-native` | `bac5816a94ad3c641efad1b89b256c498c2ae2ee8527f8a6fcc359d860547bee` |
-| `tf-dsv41-lanes` | `6b6d670f70735120e3105017e442384b9bd90ad04c0b8f811fbe96b17615c1cb` |
-| `engine/beastllama-v14.patch` | `b7885154e00be58f414006a66f46fd3c659b3ab197c326c8cf350a21170a4901` |
+| `beastllama-1214-linux-arm64-v1.5.tar.gz` | `fd5890aaaede7cf463d04cdaad38f9a03f0fe5296fdf918165379eb395dd0806` |
+| `tensorfold-native` (rank 0) | `d15d2d980845b8f9b61cf424cb85333045790aff6ac5188f36641b55327cda28` |
+| `tf-dsv41-lanes` (rank 1) | `3a4d8c7d7278b5e5c64929d64004c37fdf575740803e110856e32387216aeffa` |
+| `engine/beastllama-v15.patch` | `fa2ef3248c898f6306c473917ec25ec93f378a1c14e19bfec3c5b67d408f93c9` |
+| `serve/v15.env` | `3c9177366510132f0066bcc266476ebdecd2f3546be131cd69fbd9d925d49d9b` |
+| `rank0of2-v15_ub06.ovl` (1,226,160,844 B) | `af18b969ff18e862bddebbfd440500456fd0f99cdf408b22825a2b67c62a0306` |
+| `rank1of2-v15_ub06.ovl` (1,226,161,474 B) | `b518d49db336b33f32d588eccbd22c3df453d7723ff5cd8947dbf69676d5b9ba` |
 
-## Reproduce this build
-
-Use the [engine source and checksums](engine/README.md), the [v1.4 ARM64 archive inventory](runtime/linux-arm64.sha256), the [original runtime kit](runtime/README.md) and the [serving profile](serve/v14.env). The launcher uses the StageB EXL3 checkpoint and the two original Engram tables. Native DSpark K4 runs with strict verification and full expert routing. The CUDA inputs and streaming parser are unchanged from v1.3.
-
-This revision records the tested recipe. See the [versioned release](https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama/releases/tag/v1.4) for downloadable files and results.
-
-Thank you to [RunPod](https://www.runpod.io) (RunPod.io) for the on-demand multi-GPU compute behind our earlier speculative drafter training, teacher capture and EXL3 precision calibration and polishing. Your support helped us share this work freely with the local AI community. We ran these v1.4 tests on two local DGX Sparks.
+Thank you to [RunPod](https://www.runpod.io) (RunPod.io) for the on-demand multi-GPU compute behind our speculative drafter training, teacher capture and EXL3 precision calibration and polishing. Your support helps us share BeastLlama freely with the local AI community. All v1.5 training and official local benchmark runs executed on two local DGX Sparks.

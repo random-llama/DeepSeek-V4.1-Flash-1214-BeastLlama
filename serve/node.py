@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Random Llama Software, LLC
-"""Manage one local v1.4 rank. Run from the prepared deployment directory."""
+"""Manage one local v1.5 rank. Run from the prepared deployment directory."""
 
 import argparse
 import hashlib
@@ -18,7 +18,7 @@ IMAGE = "nvcr.io/nvidia/pytorch@sha256:7531d90bcbe0e43e1f7363029c7e145ce90eebeb4
 ROOT = Path.cwd().resolve()
 IB = Path("/sys/class/infiniband")
 THERMAL = Path("/run/dspark-thermal-guard/state")
-SERVICE = "beastllama-1214-v1.4"
+SERVICE = "beastllama-1214-v1.5"
 API_PORT = 8899
 TP_PORT = 29620
 OVERLAY_PATH = "/app/unlocked.ovl"
@@ -225,9 +225,10 @@ def verify_profile(rank, data, lines, overlay, *, poll=False):
 path = sys.argv[1]
 with open('/proc/1/environ', 'rb') as f:
     env = f.read().split(b'\\0')
-mode = b'TF_DS_V14_FAIR_SHORT_C8='
-if [s for s in env if s.startswith(mode)] != [mode + b'2']:
-    sys.exit('Unexpected v1.4 scheduler setting')
+for name in (b'TF_DS_V14_FAIR_SHORT_C8=2', b'TF_DS_GRAPHS_PRIME=1', b'TF_DS_X3LD_COMPACT_TILES=1'):
+    key = name.split(b'=', 1)[0] + b'='
+    if [s for s in env if s.startswith(key)] != [name]:
+        sys.exit('Unexpected v1.5 scheduler or runtime setting')
 key = b'TF_DS_RANK_OVERLAY='
 if [s for s in env if s.startswith(key)] != ([key + path.encode()] if path else []):
     sys.exit('Unexpected rank overlay path')
@@ -286,6 +287,11 @@ def ready(rank, data, overlay=None, *, poll=False):
             return False
         if scheduler != ["V14_FAIR_SHORT_C8 mode=2"]:
             raise RuntimeError("Head loaded a different v1.4 scheduling profile.")
+    compact = f"V15_X3LD_COMPACT_TILES rank={rank} max_r=64 ready"
+    if compact not in lines:
+        if "V15_X3LD_COMPACT_TILES rank=" in logs:
+            raise RuntimeError(f"Rank {rank} loaded a different compact tile profile.")
+        return False
     verify_profile(rank, data, lines, overlay, poll=poll)
     if rank == 1:
         return True

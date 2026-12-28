@@ -24,6 +24,7 @@ from serve import node
 MASTER = "10.0.0.1"
 WORKER = "test@10.0.0.2"
 HEAD_MODE = "V14_FAIR_SHORT_C8 mode=2"
+COMPACT_MARK = "V15_X3LD_COMPACT_TILES rank={rank} max_r=64 ready"
 WORKER_LOAD = ('{"rank": 1, "loaded_s": 64.1, "pool": 1050624, "drafts": true, '
                '"arena_used": 6833899084, "arena_reserved": 6836587776}')
 
@@ -155,13 +156,14 @@ class Switch(unittest.TestCase):
                 data = {"Id": "cid", "Config": {"Env": [path]}, "Mounts": [mount],
                         "State": {"Status": "running", "StartedAt": "now"}}
                 actual = self.files[rank]
-                standard = b"OTHER=private\0TF_DS_V14_FAIR_SHORT_C8=2\0"
+                standard = b"OTHER=private\0TF_DS_V14_FAIR_SHORT_C8=2\0TF_DS_GRAPHS_PRIME=1\0TF_DS_X3LD_COMPACT_TILES=1\0"
                 env = standard + path.encode() + b"\0"
 
                 def fake_exec(*args, **kwargs):
                     if args[1] == "logs":
                         self.assertTrue(kwargs["logs"])
-                        return "\n".join([marker, *node.startup_markers(rank), WORKER_LOAD])
+                        return "\n".join([marker, *node.startup_markers(rank),
+                                          COMPACT_MARK.format(rank=rank), WORKER_LOAD])
                     self.assertEqual(args[:6], ("docker", "exec", "cid", "python3", "-IB", "-c"))
                     def file(name, mode):
                         self.assertIn(name, ("/proc/1/environ", node.OVERLAY_PATH))
@@ -197,12 +199,13 @@ class Switch(unittest.TestCase):
                     for contaminated, logs in ((clean, [marker]), (data, []), (dict(clean, Mounts=[mount]), [])):
                         with self.assertRaises(RuntimeError):
                             node.verify_profile(rank, contaminated, logs, None)
-                    for bad in (b"", standard.replace(b"=2", b"=1"), standard + standard):
+                    for bad in (b"", standard.replace(b"=2", b"=1"), standard.replace(b"PRIME=1", b"PRIME=0"),
+                                standard.replace(b"TILES=1", b"TILES=0"), standard + standard):
                         env = bad
-                        with self.assertRaisesRegex(SystemExit, "scheduler setting"):
+                        with self.assertRaisesRegex(SystemExit, "scheduler or runtime setting"):
                             node.verify_profile(rank, clean, [], None)
                         env += path.encode() + b"\0"
-                        with self.assertRaisesRegex(SystemExit, "scheduler setting"):
+                        with self.assertRaisesRegex(SystemExit, "scheduler or runtime setting"):
                             node.verify_profile(rank, data, [marker], spec)
 
     def test_stale_container_and_stale_run_not_accepted(self):
@@ -227,9 +230,12 @@ class Switch(unittest.TestCase):
             response.read.return_value = json.dumps(status)
             for rank in (0, 1):
                 k4, dense = node.startup_markers(rank)
+                compact = COMPACT_MARK.format(rank=rank)
                 logs.return_value = k4 + "\n" + dense
                 self.assertFalse(node.ready(rank, data))
                 logs.return_value += "\n" + (HEAD_MODE if rank == 0 else WORKER_LOAD)
+                self.assertFalse(node.ready(rank, data))
+                logs.return_value += "\n" + compact
                 self.assertTrue(node.ready(rank, data))
                 logs.assert_any_call("docker", "logs", "--since", "now", "cid", logs=True)
                 with self.assertRaisesRegex(RuntimeError, "load receipt"):
@@ -238,7 +244,10 @@ class Switch(unittest.TestCase):
                     logs.return_value = bad
                     with self.assertRaises(RuntimeError):
                         node.ready(rank, data)
-            head = "\n".join(node.startup_markers(0)) + "\n"
+                logs.return_value = k4 + "\n" + dense + "\n" + (HEAD_MODE if rank == 0 else WORKER_LOAD) + "\n" + compact.replace("max_r=64", "max_r=32")
+                with self.assertRaisesRegex(RuntimeError, "compact tile"):
+                    node.ready(rank, data)
+            head = "\n".join(node.startup_markers(0)) + "\n" + COMPACT_MARK.format(rank=0) + "\n"
             logs.return_value = head + WORKER_LOAD
             self.assertFalse(node.ready(0, data))
             for mode in ("V14_FAIR_SHORT_C8 mode=1", HEAD_MODE + "\n" + HEAD_MODE):
@@ -256,7 +265,8 @@ class Switch(unittest.TestCase):
         data = {"Id": "cid", "State": {"Status": "running", "StartedAt": "now"},
                 "Config": {"Env": []}, "Mounts": []}
         startup = ("BEAST_16_HEAD_K3 loaded rank=1 k2=8 bytes=165478400\n"
-                   "W10_DENSE_SEQUENCE rank=1 cutoff=4096 fp8=true lt=false\n")
+                   "W10_DENSE_SEQUENCE rank=1 cutoff=4096 fp8=true lt=false\n"
+                   "V15_X3LD_COMPACT_TILES rank=1 max_r=64 ready\n")
         with patch.object(node.http.client, "HTTPConnection") as http, patch.object(node, "run") as logs:
             for partial in ("", startup, startup + HEAD_MODE, startup + WORKER_LOAD[:36]):
                 logs.return_value = partial
@@ -413,10 +423,10 @@ class Switch(unittest.TestCase):
             process.assert_not_called()
             download.assert_not_called()
 
-    def test_v14_environment_and_both_dry_runs(self):
+    def test_v15_environment_and_both_dry_runs(self):
         serve = Path(__file__).resolve().parent / "serve"
-        data = (serve / "v14.env").read_bytes()
-        addition = b"TF_DS_V14_FAIR_SHORT_C8=2\n"
+        data = (serve / "v15.env").read_bytes()
+        addition = b"TF_DS_V14_FAIR_SHORT_C8=2\nTF_DS_GRAPHS_PRIME=1\nTF_DS_X3LD_COMPACT_TILES=1\n"
         self.assertTrue(data.endswith(addition))
         # The preceding 315 settings must match the v1.3 profile in order.
         original = [line for line in data.removesuffix(addition).splitlines(keepends=True)
@@ -425,19 +435,24 @@ class Switch(unittest.TestCase):
         self.assertEqual(hashlib.sha256(b"".join(original)).hexdigest(),
                          "2663e5206f0c9201823efa55cfc8cf9b3765a64ec09b0f6d57bcf691c6a9d9d8")
         self.assertEqual(q.ROOT.name, node.SERVICE)
-        self.assertEqual(node.SERVICE, "beastllama-1214-v1.4")
+        self.assertEqual(node.SERVICE, "beastllama-1214-v1.5")
         bash = Path("C:/Program Files/Git/bin/bash.exe" if os.name == "nt" else "/bin/bash")
         if not bash.is_file():
             self.skipTest("Bash unavailable")
         env = {k: os.environ[k] for k in ("PATH", "SystemRoot", "TEMP", "TMP") if k in os.environ}
         env.update(MODEL="/model", KIT="/kit", RANK_DIR="/cache", ENGRAM="/engram", TF_TP_MASTER=MASTER,
                    NCCL_SOCKET_IFNAME="eth0", TF_RDMA_DEVICES="a,b", TF_DS_V14_FAST_STREAM="1",
-                   TF_DS_V14_FAIR_SHORT_C8="1", TF_DS_V14_TRACE="1")
+                   TF_DS_V14_FAIR_SHORT_C8="1", TF_DS_V14_TRACE="1",
+                   TF_DS_GRAPHS_PRIME="0", TF_DS_X3LD_COMPACT_TILES="0")
         for rank in ("0", "1"):
             output = subprocess.check_output([str(bash), "--noprofile", "--norc", "rank.sh", rank, "--dry-run"],
                                              env=env, cwd=serve, text=True)
-            self.assertEqual([x for x in output.splitlines() if x.startswith("TF_DS_V14_")],
+            lines = output.splitlines()
+            self.assertEqual([x for x in lines if x.startswith("TF_DS_V14_")],
                              ["TF_DS_V14_FAIR_SHORT_C8=2"])
+            self.assertIn("TF_DS_GRAPHS_PRIME=1", lines)
+            self.assertIn("TF_DS_X3LD_COMPACT_TILES=1", lines)
+            self.assertIn("TF_DS_GRAPH_CAP=64", lines)
             self.assertNotIn("TF_DS_RANK_OVERLAY", output)
 
     def test_opt_in_fetch_once_no_standard_or_check_fetch(self):
@@ -448,7 +463,7 @@ class Switch(unittest.TestCase):
         self.launch("--unlocked")
         self.launch("--unlocked")
         self.launch()
-        base = "https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama/releases/download/v1.4/"
+        base = "https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama/releases/download/v1.5/"
         self.assertEqual([call.args[0] for call in self.fetch.call_args_list], [base + p.name for p in self.paths])
         self.assertNotIn("unlocked/", str(self.transfers))
 
@@ -640,7 +655,8 @@ class Switch(unittest.TestCase):
             worker = q.prepare()
             self.assertEqual(q.prepare(), worker)
         self.assertEqual([c.args[0] for c in self.fetch.call_args_list], list(assets))
-        self.assertIn("serve/v14.env", worker)
+        self.assertIn("serve/v15.env", worker)
+        self.assertNotIn("serve/v14.env", worker)
         self.assertNotIn("serve/v13.env", worker)
         self.assertFalse(any(n.startswith("unlocked/") for n in worker))
 
