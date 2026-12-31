@@ -160,7 +160,10 @@ class Switch(unittest.TestCase):
                 actual = self.files[rank]
                 standard = (b"OTHER=private\0TF_DS_V14_FAIR_SHORT_C8=2\0TF_DS_GRAPHS_PRIME=1\0"
                             b"TF_DS_X3LD_COMPACT_TILES=1\0TF_DS_V15_LONG_CONC_CHUNK=512\0"
-                            b"TF_DS_V15_QUEUE_PACE=1\0TF_DS_V15_VISION_CUTIN=1\0")
+                            b"TF_DS_V15_QUEUE_PACE=1\0TF_DS_V15_VISION_CUTIN=1\0"
+                            b"TF_DS_GRAPH_CAP=128\0TF_DS_V17_ENGRAM_ALIAS=1\0TF_DS_V17_NVME_DIRECT=1\0"
+                            b"TF_DS_V18_ENGINE_CPU=19\0TF_DS_V19_ATTN_CUDA=0\0TF_DS_V19_IDLE_BUNDLE=0\0"
+                            b"TF_DS_W3_LINEAR=0\0TF_DS_V17_RB_DECODE=0\0")
                 env = standard + path.encode() + b"\0"
 
                 def fake_exec(*args, **kwargs):
@@ -437,18 +440,8 @@ class Switch(unittest.TestCase):
     def test_v15_environment_and_both_dry_runs(self):
         serve = Path(__file__).resolve().parent / "serve"
         data = (serve / "v15.env").read_bytes()
-        addition = (b"TF_DS_V14_FAIR_SHORT_C8=2\nTF_DS_GRAPHS_PRIME=1\nTF_DS_X3LD_COMPACT_TILES=1\n\n"
-                    b"# v1.5.1 concurrent long-prefill + short vision cut-in hotfix (2026-12-28)\n"
-                    b"TF_DS_V15_LONG_CONC_CHUNK=512\nTF_DS_V15_QUEUE_PACE=1\nTF_DS_V15_VISION_CUTIN=1\n")
-        self.assertTrue(data.endswith(addition))
-        # The preceding 315 settings match the v1.3 profile except BEAST_PROMPT_CACHE_GIB=1.125.
-        original = [line for line in data.removesuffix(addition).splitlines(keepends=True)
-                    if line.strip() and not line.startswith(b"#")]
-        self.assertEqual(len(original), 315)
-        self.assertIn(b"BEAST_PROMPT_CACHE_GIB=1.125\n", original)
-        restored = [b"BEAST_PROMPT_CACHE_GIB=0.75\n" if ln == b"BEAST_PROMPT_CACHE_GIB=1.125\n" else ln for ln in original]
-        self.assertEqual(hashlib.sha256(b"".join(restored)).hexdigest(),
-                         "2663e5206f0c9201823efa55cfc8cf9b3765a64ec09b0f6d57bcf691c6a9d9d8")
+        self.assertEqual(hashlib.sha256(data).hexdigest(),
+                         "c8e0a8e0b674e3c701a940daab2fc483265513f49874d24ec24e00a7f34a77e5")
         self.assertEqual(q.ROOT.name, node.SERVICE)
         self.assertEqual(node.SERVICE, "beastllama-1214-v1.5")
         bash = Path("C:/Program Files/Git/bin/bash.exe" if os.name == "nt" else "/bin/bash")
@@ -471,9 +464,19 @@ class Switch(unittest.TestCase):
             self.assertIn("TF_DS_V15_LONG_CONC_CHUNK=512", lines)
             self.assertIn("TF_DS_V15_QUEUE_PACE=1", lines)
             self.assertIn("TF_DS_V15_VISION_CUTIN=1", lines)
-            self.assertIn("TF_DS_GRAPH_CAP=64", lines)
+            self.assertIn("TF_DS_GRAPH_CAP=128", lines)
+            self.assertIn("TF_DS_V17_ENGRAM_ALIAS=1", lines)
+            self.assertIn("TF_DS_V17_NVME_DIRECT=1", lines)
+            self.assertIn("TF_DS_V18_ENGINE_CPU=19", lines)
+            self.assertIn("TF_DS_V19_ATTN_CUDA=0", lines)
+            self.assertIn("TF_DS_V19_IDLE_BUNDLE=0", lines)
+            self.assertIn("TF_DS_V17_ADMIT_COALESCE_MS=0", lines)
+            self.assertIn("TF_DS_W3_LINEAR=0", lines)
+            self.assertIn("TF_DS_V17_RB_DECODE=0", lines)
+            self.assertIn("TF_RDMA_F16=0", lines)
             if rank == "0":
-                self.assertIn("--prompt-cache-gib 1.125", output)
+                self.assertIn("--prompt-cache-gib 0.25", output)
+                self.assertIn("--learn-gib 64", output)
             self.assertNotIn("TF_DS_RANK_OVERLAY", output)
 
     def test_opt_in_fetch_once_no_standard_or_check_fetch(self):

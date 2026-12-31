@@ -1,7 +1,15 @@
-BeastLlama 1214, TensorFold v1.5.1 engine sources
+BeastLlama 1214, TensorFold v1.9.1 engine sources
 Copyright 2026 Random Llama Software, LLC
 Engineered by Robert Hattala, https://randomllama.dev
-Released changes dated 2026-12-22 (c66a), 2026-12-23 (c81b / v1.1), 2026-12-24 (v1.2 / r0e1), 2026-12-25 (v1.2.1), 2026-12-25 (v1.3), 2026-12-26 (v1.4), 2026-12-27 (v1.5) and 2026-12-28 (v1.5.1).
+Released changes dated 2026-12-22 (c66a), 2026-12-23 (c81b / v1.1), 2026-12-24 (v1.2 / r0e1), 2026-12-25 (v1.2.1), 2026-12-25 (v1.3), 2026-12-26 (v1.4), 2026-12-27 (v1.5), 2026-12-28 (v1.5.1) and 2026-12-30 (v1.9.1, cumulative v1.6-v1.9.1).
+2026-12-30 (v1.9.1, cumulative over v1.5.1) adds 11 files and modifies 29 files (44 fatbins total):
+* Added: zig/kernels/cuda/dsv41/{attn_decode,micro_attn_decode,rb_decode,w3_glinear}.cu,
+  zig/src/families/dsv41/{block_verify,copy_rewrite,corpus_suffix,ctx_graft,ctx_graft_test,hybrid_suffix,snap_disk}.zig
+* Modified: zig/build/cuda.zig, zig/kernels/cuda/dsv41_ops.cu,
+  zig/src/core/{lane_host,prompt_cache,prompt_cache_test,prompt_imprint,prompt_imprint_test}.zig,
+  zig/src/core/tokenizer/tokenizer.zig, zig/src/cuda/kernels.zig,
+  zig/src/families/dsv41/{draft,dsv41,engram,engram_io,exl3_linear,exl3_x3gm,lanes,model,native,ops,prompt,rdma,round,tri_index,wave44}.zig,
+  zig/src/native/cuda.zig, zig/src/server/{hf_text,model_text,prompt,server}.zig
 2026-12-28 (v1.5.1) modifies 2 files over v1.5 (zero CUDA/fatbin changes):
 * Modified: zig/src/core/lane_host.zig, zig/src/families/dsv41/lanes.zig
 2026-12-27 (v1.5) adds 1 file and modifies 8 files over v1.4:
@@ -31,6 +39,40 @@ and grants when redistributing. The historical notices cover larger upstream
 projects. Only their applicable terms and attributions follow the files here.
 The CUDA toolkit, model data, third-party runtime assets and benchmark projects
 are separate works with their own terms.
+
+v1.9.1 additions dated 2026-12-30 (cumulative v1.6-v1.9.1, pure-exact default)
+
+* Split-tier direct NVMe prompt cache (v1.6/v1.7/v1.7.1): adds BL16SNP1
+  eviction-spill to 64 GiB NVMe (--prompt-cache-gib 0.25 --learn --learn-gib
+  64, TF_DS_NVME_SPILL=1, TF_DS_NVME_SPILL_MIN_TOKENS=65536,
+  TF_DS_V17_NVME_DIRECT=1), saving RAM headroom with shorter-snapshot disk
+  recall fallback.
+* Engram scratch alias (v1.7.1, TF_DS_V17_ENGRAM_ALIAS=1): frees ~712 MiB per
+  Spark of arena memory while keeping zero runtime expert pruning and
+  TF_RDMA_F16=0.
+* L2 prefetch, bus pacing, engine CPU pinning and graph cap (v1.8): sets
+  TF_DS_GRAPH_CAP=128, TF_DS_L2PF_{O,F,X}_MB=6/10.75/9,
+  TF_DS_L2PF_PACE_GBPS=200, TF_DS_V17_L2PF_O_LATE=1, TF_DS_V17_BUS_PIECES=4,
+  TF_DS_V17_BUS_LEAD_US=18 and TF_DS_V18_ENGINE_CPU=19 (plus v1.9 K0 pacing
+  clamp fix in dsv41_ops.cu).
+* Opt-in kernels retained off by default in serve/v15.env (pure-exact default):
+  dsv41_attn_decode.fatbin (TF_DS_V19_ATTN_CUDA=0, adds
+  TF_DS_V19_ATTN_CUDA_SP=0|1|2|4|8), dsv41_w3_glinear.fatbin
+  (TF_DS_W3_LINEAR=0), dsv41_rb_decode.fatbin (TF_DS_V17_RB_DECODE=0),
+  TF_DS_V18_BLOCK_VERIFY=0, TF_DS_V19_IDLE_BUNDLE=0 and
+  TF_DS_V17_ADMIT_COALESCE_MS=0. Turning off IDLE_BUNDLE/ADMIT_COALESCE_MS
+  eliminates cross-prompt global FP8 activation quantization for 1.0000
+  C8-vs-C1 batch parity; turning off W3_LINEAR restores 100/100 on TC-98/TC-108
+  Tool-Eval hardmode.
+* Third-party Apache-2.0 / MIT credits: wojo/ArcFlash-DSV41-1214-4M-2x-Spark
+  (0205/0214/0216/0226/0252/0258), PLI Labs (0243/0252), Jay Leaton (0082),
+  Sun et al. ICLR 2025 (arXiv:2403.10444) / TensorFold #12630, MiaAI-Lab
+  #364/#368/#374/#375/#381, TensorFold #12546/#12547.
+* Published v1.9.1 ELFs (44 fatbins clean of discard.global.L2; 679/679 ARM64
+  zig build test): tensorfold-native
+  (b854150216813ded4e7bcb5afc2a70e4e2d1e721969d8093197348669450bf78) and
+  tf-dsv41-lanes
+  (5d5138d6819d6a479baeb64e32a59b1c10d1505fc76f3509cbcf7dde4a07519f).
 
 v1.5.1 additions dated 2026-12-28
 

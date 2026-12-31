@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright 2026 Robert Hattala / Random Llama Software, LLC
 # SPDX-License-Identifier: Apache-2.0
-"""Prepare and start the two-Spark v1.5.1 release from rank 0."""
+"""Prepare and start the two-Spark v1.9.1 release from rank 0."""
 import argparse
 import hashlib
 import ipaddress
@@ -23,11 +23,11 @@ import urllib.request
 
 ROOT = Path.home() / "beastllama-1214-v1.5"
 MARKER = ".beastllama-v1.5"
-ENGINE_ARCHIVE = "beastllama-1214-linux-arm64-v1.5.1.tar.gz"
+ENGINE_ARCHIVE = "beastllama-1214-linux-arm64-v1.9.1.tar.gz"
 SOURCE = Path(__file__).resolve().parent
 IMAGE = "nvcr.io/nvidia/pytorch@sha256:7531d90bcbe0e43e1f7363029c7e145ce90eebeb494a7b4695fdba0329d7c3c3"
 REPO = "DeepSeek-V4.1-Flash-1214-BeastLlama"
-ASSETS = f"https://github.com/random-llama/{REPO}/releases/download/v1.5.1/"
+ASSETS = f"https://github.com/random-llama/{REPO}/releases/download/v1.9.1/"
 UNLOCKED_ASSETS = f"https://github.com/random-llama/{REPO}/releases/download/v1.5/"
 RUNTIME_ASSETS = f"https://github.com/random-llama/{REPO}/releases/download/v1.0/"
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",

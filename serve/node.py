@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Random Llama Software, LLC
-"""Manage one local v1.5.1 rank. Run from the prepared deployment directory."""
+"""Manage one local v1.9.1 rank. Run from the prepared deployment directory."""
 
 import argparse
 import hashlib
@@ -226,10 +226,13 @@ path = sys.argv[1]
 with open('/proc/1/environ', 'rb') as f:
     env = f.read().split(b'\\0')
 for name in (b'TF_DS_V14_FAIR_SHORT_C8=2', b'TF_DS_GRAPHS_PRIME=1', b'TF_DS_X3LD_COMPACT_TILES=1',
-             b'TF_DS_V15_LONG_CONC_CHUNK=512', b'TF_DS_V15_QUEUE_PACE=1', b'TF_DS_V15_VISION_CUTIN=1'):
+             b'TF_DS_V15_LONG_CONC_CHUNK=512', b'TF_DS_V15_QUEUE_PACE=1', b'TF_DS_V15_VISION_CUTIN=1',
+             b'TF_DS_GRAPH_CAP=128', b'TF_DS_V17_ENGRAM_ALIAS=1', b'TF_DS_V17_NVME_DIRECT=1',
+             b'TF_DS_V18_ENGINE_CPU=19', b'TF_DS_V19_ATTN_CUDA=0', b'TF_DS_V19_IDLE_BUNDLE=0',
+             b'TF_DS_W3_LINEAR=0', b'TF_DS_V17_RB_DECODE=0'):
     key = name.split(b'=', 1)[0] + b'='
     if [s for s in env if s.startswith(key)] != [name]:
-        sys.exit('Unexpected v1.5.1 scheduler or runtime setting')
+        sys.exit('Unexpected v1.9.1 scheduler or runtime setting')
 key = b'TF_DS_RANK_OVERLAY='
 if [s for s in env if s.startswith(key)] != ([key + path.encode()] if path else []):
     sys.exit('Unexpected rank overlay path')

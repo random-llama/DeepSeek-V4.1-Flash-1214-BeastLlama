@@ -32,9 +32,9 @@ if [[ -n ${GU160_CUBIN:-} ]]; then GU160_CUBIN=$(realpath -e "$GU160_CUBIN"); fi
 
 verify() { printf '%s  %s\n' "$1" "$2" | sha256sum --strict -c -; }
 verify c90dfa01249db1be4245780a052ede752e1361c612ac6d08e2bdada7d599476b "$tokenizer"
-verify 57c0da73c4bc9641ab86e54ad727abf48f8e72eb01a697d08c802c2e7dfcf2b6 "$root/source.sha256"
+verify 85a4c6da98acbe8b8ff5074d3f6f52f37d1382b678c4b9e4362dddd9f17c785b "$root/source.sha256"
 verify 4ef9868a74665d9e166f01ed1279b1350db10c4b1d1c8d1742c007b3b11026bf "$root/cuda.sha256"
-verify de832a594f9753caba6f44643a85d29caf45cc3cad75085cccd7a5d1e03570bf "$root/fatbins.sha256"
+verify 778cdacf1ed6479881ec41e38c54e7c348240220edb7134f6ba1fa3797f01fc6 "$root/fatbins.sha256"
 (cd "$root" && sha256sum --strict --quiet -c cuda.sha256)
 mkdir "$out"
 mkdir "$out/src" "$out/release"
@@ -87,7 +87,7 @@ else
     2>&1 | tee "$out/fatbins.log"
 fi
 (cd "$out" && sha256sum release/fatbin/*.fatbin) > "$out/fatbins.sha256"
-[[ $(wc -l < "$out/fatbins.sha256") == 41 ]] || { echo "Expected 41 kernel images." >&2; exit 1; }
+[[ $(wc -l < "$out/fatbins.sha256") == 44 ]] || { echo "Expected 44 kernel images." >&2; exit 1; }
 if ! cmp -s "$root/fatbins.sha256" "$out/fatbins.sha256"; then
   echo "Compiler output differs from the measured kernel image set. See fatbins.diff." >&2
   diff -u "$root/fatbins.sha256" "$out/fatbins.sha256" > "$out/fatbins.diff" || test "$?" -eq 1

@@ -1,12 +1,13 @@
-# Rebuild the BeastLlama 1214 v1.5.1 engine
+# Rebuild the BeastLlama 1214 v1.9.1 engine
 
 One NVIDIA DGX Spark (GB10) can build the Linux ARM64 API server and TP=2 worker. Only the tokenizer is needed from the checkpoint. The build runs offline without starting a service or benchmark. See the [top-level recipe](../README.md) for external assets, two-machine setup and serving settings.
 
-Over v1.5, **v1.5.1 modifies 2 files** (reusing all 41 CUDA fatbins and 5 standalone cubins unchanged):
+Over v1.5.1, **v1.9.1 adds 11 files and modifies 29 files** (cumulative v1.6–v1.9.1, 44 CUDA fatbins total, all clean of `discard.global.L2`, 5 standalone cubins reused):
 
-- **Long concurrent prefill (`TF_DS_V15_LONG_CONC_CHUNK=512`):** `lanes.zig` widens `ordinaryFillCap` to 512 rows for aligned `>24K` text fills (including multi-turn `fine_mode`/`cut`/`compute_end` prompts) while leaving `TF_DS_CONCURRENT_CHUNK=128` intact.
-- **Multi-decoder pacing (`TF_DS_V15_QUEUE_PACE=1`):** `lane_host.zig` lets `advanceEarly` advance `>24K` fills every two decode rounds with `activeCount >= 1` while requests are queued (`queued.len > 0`).
-- **Short cold Vision cut-in (`TF_DS_V15_VISION_CUTIN=1`):** `lane_host.zig` and `lanes.zig` add `fitsColdImages` and allow short (`<=2,048`-token) cold image prompts to cut ahead of parked text parents via the isolated borrowed `image_banks[1]` / `.fill_tail_images` bank.
+- **Split-tier direct NVMe prompt cache (`v1.6`/`v1.7`/`v1.7.1`):** `snap_disk.zig`, `prompt_cache.zig` (`TF_DS_NVME_SPILL=1`, `TF_DS_NVME_SPILL_MIN_TOKENS=65536`, `TF_DS_V17_NVME_DIRECT=1`, `--prompt-cache-gib 0.25 --learn --learn-gib 64`).
+- **Engram scratch alias (`v1.7.1`):** `prompt.zig` (`TF_DS_V17_ENGRAM_ALIAS=1`, frees ~712 MiB per Spark).
+- **L2 prefetch, bus pacing, CPU pinning and graph cap (`v1.8` + `v1.9` K0 fix):** `dsv41_ops.cu`, `ops.zig`, `round.zig`, `lanes.zig`, `model.zig` (`TF_DS_GRAPH_CAP=128`, `TF_DS_V18_ENGINE_CPU=19`, `TF_DS_L2PF_{O,F,X}_MB=6/10.75/9`, `TF_DS_L2PF_PACE_GBPS=200`, `TF_DS_V17_BUS_PIECES=4`, `TF_DS_V17_BUS_LEAD_US=18`).
+- **Opt-in experimental kernels (OFF by default in `serve/v15.env`):** `attn_decode.cu` (`TF_DS_V19_ATTN_CUDA=0`, plus `TF_DS_V19_ATTN_CUDA_SP`), `w3_glinear.cu` (`TF_DS_W3_LINEAR=0`), `rb_decode.cu` (`TF_DS_V17_RB_DECODE=0`), `block_verify.zig` (`TF_DS_V18_BLOCK_VERIFY=0`).
 
 Over v1.4, **v1.5 adds 1 file and modifies 8 files**:
 
@@ -29,7 +30,7 @@ curl -fL --retry 3 -o work/TensorFold.tar.gz \
 python3 engine/prepare.py work/TensorFold.tar.gz work/source
 ```
 
-Use a new destination. The offline script verifies 1,102 upstream files, applies the cumulative [v1.5.1 patch](beastllama-v151.patch) without using the parent Git repository and verifies all **1,190 resulting files**.
+Use a new destination. The offline script verifies 1,102 upstream files, applies the cumulative [v1.9.1 patch](beastllama-v191.patch) without using the parent Git repository and verifies all **1,201 resulting files**.
 
 ## Compile on one Spark
 
@@ -43,7 +44,7 @@ JOBS=4 bash engine/build.sh work/source work/build "$MODEL_DIR/tokenizer.json"
 (cd work/build && sha256sum --check release.sha256)
 ```
 
-The [build script](build.sh) verifies the tokenizer and sources, prepares the 41 CUDA images, runs P06 tokenizer checks and Zig host tests, then builds both executables. Use the same build on both ranks.
+The [build script](build.sh) verifies the tokenizer and sources, prepares the 44 CUDA images, runs P06 tokenizer checks and Zig host tests, then builds both executables. Use the same build on both ranks.
 
 | Program | Path beneath `work/build/` | Embedded fatbins in v1.5 |
 | --- | --- | ---: |
@@ -54,18 +55,18 @@ The [build script](build.sh) verifies the tokenizer and sources, prepares the 41
 
 ## Compare the build
 
-The v1.5.1 release build reused the 41 v1.5 CUDA fatbins (compiled on host **CUDA 13.0.88**, `cuda_13.0.r13.0/compiler.36424714_0`) and compiled with Zig 0.17.0, passing 6/6 P06 loaded-tokenizer checks (`vocab=129280`), `503/503` Zig unit tests (`22/22` steps, `135` cached, including new `v1.5.1` tests) and all ten build steps. Compare your local manifest against the release digests below.
+The v1.9.1 release build uses 44 CUDA fatbins (`sm_121a`, zero `discard.global.L2`, zero spills) and Zig 0.17.0, passing `679/679` ARM64 Zig unit tests (`22/22` steps) and `10/10` release build steps. Compare your local manifest against the release digests below.
 
 | SHA-256 scope | Digest |
 | --- | --- |
 | Selected upstream source inventory | `662bbd779ba7e39f2038bd59349c1942fc0daed7a54df5bb6bc7e535e35df8e2` |
-| [Patched source inventory](source.sha256) | `57c0da73c4bc9641ab86e54ad727abf48f8e72eb01a697d08c802c2e7dfcf2b6` |
-| `beastllama-v151.patch` | `e6134bf18e1c402544536696a30432b72a7d9d398d836f732ef75a0fc1903aa7` |
+| [Patched source inventory](source.sha256) (`1,201` files) | `85a4c6da98acbe8b8ff5074d3f6f52f37d1382b678c4b9e4362dddd9f17c785b` |
+| `beastllama-v191.patch` | `32d4a8317f0d20adc9271046e46eecda313718c70d78e412d330ddb840b37082` |
 | [Six CUDA inputs](cuda.sha256) | `4ef9868a74665d9e166f01ed1279b1350db10c4b1d1c8d1742c007b3b11026bf` |
-| [41 fatbins](fatbins.sha256) | `de832a594f9753caba6f44643a85d29caf45cc3cad75085cccd7a5d1e03570bf` |
-| `tensorfold-native` | `7008fa76bd8b0f0a3ae546406d40cdcd40df39deaefab1d0f88d86c7f54dfd6e` |
-| `tf-dsv41-lanes` | `f913ed8b78e02b54744ea79d8099e15cc939431ce7eb9f50cda77a900aded41e` |
-| `beastllama-1214-linux-arm64-v1.5.1.tar.gz` | `116254c588527cedbac43dd991482a466b564d92d34f40047627ada9add2a768` |
+| [44 fatbins](fatbins.sha256) | `778cdacf1ed6479881ec41e38c54e7c348240220edb7134f6ba1fa3797f01fc6` |
+| `tensorfold-native` | `b854150216813ded4e7bcb5afc2a70e4e2d1e721969d8093197348669450bf78` |
+| `tf-dsv41-lanes` | `5d5138d6819d6a479baeb64e32a59b1c10d1505fc76f3509cbcf7dde4a07519f` |
+| `beastllama-1214-linux-arm64-v1.9.1.tar.gz` | `aadbbe6301e27e58b115cd97aef1ca12d9c750e7fb86c9fd9b1a1ae79b870a86` |
 
 ### CUDA inputs and reproducibility
 

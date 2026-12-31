@@ -1,4 +1,4 @@
-# Serve v1.5 on two DGX Sparks
+# Serve v1.9.1 on two DGX Sparks
 
 For automatic setup and profile switching, use the [quick start](../README.md). This page covers manual deployment.
 
@@ -51,7 +51,7 @@ curl --noproxy '*' -fsS "http://127.0.0.1:${BEAST_PORT:-8899}/v1/models"
 
 Drain active requests. Stop the head first, then the worker. If one fails, stop the other before retrying.
 
-The [v1.5.1 profile](v15.env) retains `TF_DS_GRAPH_CAP=64`, 1,048,576-token context, eight streams and all 384 routed experts, while raising the prompt cache to **1,152 MiB** (`--prompt-cache-gib 1.125`) per rank. Each token uses six routed experts and the shared expert. Verification stays strict. Short prefill chunks stay on Triton and R32 compressed attention starts at 2,048 rows. Engram exchange uses BF16.
+The [v1.9.1 pure-exact profile](v15.env) sets `TF_DS_GRAPH_CAP=128`, `TF_DS_V17_ENGRAM_ALIAS=1`, `TF_DS_V17_NVME_DIRECT=1`, `TF_DS_NVME_SPILL_MIN_TOKENS=65536`, `TF_DS_V18_ENGINE_CPU=19`, `TF_DS_L2PF_{O,F,X}_MB=6/10.75/9`, `TF_DS_L2PF_PACE_GBPS=200`, `TF_DS_V17_BUS_PIECES=4`, `TF_DS_V17_BUS_LEAD_US=18`, 1,048,576-token context, eight streams and all 384 routed experts, with **256 MiB RAM / 64 GiB direct NVMe prompt cache** (`--prompt-cache-gib 0.25 --learn --learn-gib 64`). Experimental kernels stay OFF by default (`TF_DS_V19_ATTN_CUDA=0`, `TF_DS_V19_IDLE_BUNDLE=0`, `TF_DS_V17_ADMIT_COALESCE_MS=0`, `TF_DS_V18_BLOCK_VERIFY=0`, `TF_DS_W3_LINEAR=0`, `TF_DS_V17_RB_DECODE=0`) for exact `1.0000` batch parity and clean `96 (0w) / 86 (1w)` Tool-Eval safety.
 
 Both ranks enable `TF_DS_V14_FAIR_SHORT_C8=2`, `TF_DS_GRAPHS_PRIME=1`, `TF_DS_X3LD_COMPACT_TILES=1`, `TF_DS_V15_LONG_CONC_CHUNK=512`, `TF_DS_V15_QUEUE_PACE=1` and `TF_DS_V15_VISION_CUTIN=1`. This adds primed short-row CUDA graphs (capped at 64 so unified RAM stays clear under ReceiptBench Tool-Eval), compact live decode tiles for `R<=64`, sampled prefix caching (`top_k <= 64`), single idle warm cut-in with a one-decode-round cooldown ahead of an idle cold head, 512-row concurrent chunking for aligned `>24K` text fills, 2-round pacing while requests are queued, and short (`<=2,048`-token) cold Vision cut-in via the isolated borrowed image bank.
 
